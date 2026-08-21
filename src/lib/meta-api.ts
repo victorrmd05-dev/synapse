@@ -144,10 +144,7 @@ export async function fetchMetaInsights(
     'impressions',
     'reach',
     'frequency',
-    'clicks',
     'inline_link_clicks',
-    'ctr',
-    'cpc',
     'cpm',
     'spend',
     'actions',
@@ -192,20 +189,28 @@ export async function fetchMetaInsights(
         'offsite_conversion.fb_pixel_purchase',
       ]);
       const roas = extractAction(r.purchase_roas, ['omni_purchase', 'purchase']);
-      // inline_link_clicks é o clique no link de fato; clicks inclui todos os cliques
-      const cliques_link =
-        parseFloat(r.inline_link_clicks) || parseFloat(r.clicks) || 0;
+      // inline_link_clicks é o clique no link de fato — NUNCA cair para `clicks`
+      // (todos os cliques: reação, comentário, foto...). Mesmo critério do
+      // Gerenciador de Anúncios, que reporta CTR/CPC pelo clique no link.
+      const cliques_link = parseFloat(r.inline_link_clicks) || 0;
+      const impressoes = parseInt(r.impressions) || 0;
+      const valor_gasto = parseFloat(r.spend) || 0;
+      // ctr/cpc recalculados a partir de cliques_link — os campos `ctr`/`cpc`
+      // crus da Graph API são baseados em TODOS os cliques, não só o do link,
+      // e divergem do que o Gerenciador mostra por padrão.
+      const ctr = impressoes > 0 ? (cliques_link / impressoes) * 100 : 0;
+      const cpc = cliques_link > 0 ? valor_gasto / cliques_link : 0;
 
       return {
         meta_campaign_id: r.campaign_id,
-        impressoes: parseInt(r.impressions) || 0,
+        impressoes,
         alcance: parseInt(r.reach) || 0,
         frequencia: parseFloat(r.frequency) || 0,
         cliques_link,
-        ctr: parseFloat(r.ctr) || 0,
-        cpc: parseFloat(r.cpc) || 0,
+        ctr,
+        cpc,
         cpm: parseFloat(r.cpm) || 0,
-        valor_gasto: parseFloat(r.spend) || 0,
+        valor_gasto,
         landing_page_views,
         checkouts_iniciados,
         compras,
