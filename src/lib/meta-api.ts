@@ -763,6 +763,15 @@ export interface AdsetOverviewRow {
   roas: number;
   cpa: number;
   saude: BreakdownStatus;
+  alcance: number;
+  frequencia: number;
+  cliques_link: number;
+  ctr: number;
+  cpc: number;
+  cpm: number;
+  landing_page_views: number;
+  checkouts_iniciados: number;
+  valor_conversao: number;
 }
 
 /**
@@ -805,6 +814,15 @@ export async function fetchAdsetsOverview(
         roas: m?.roas ?? 0,
         cpa: m?.cpa ?? 0,
         saude: m?.status ?? 'otimizar',
+        alcance: m?.alcance ?? 0,
+        frequencia: m?.frequencia ?? 0,
+        cliques_link: m?.cliques_link ?? 0,
+        ctr: m?.ctr ?? 0,
+        cpc: m?.cpc ?? 0,
+        cpm: m?.cpm ?? 0,
+        landing_page_views: m?.lp_views ?? 0,
+        checkouts_iniciados: m?.checkouts ?? 0,
+        valor_conversao: m?.faturamento ?? 0,
       };
     })
     .sort((a, b) => b.spend - a.spend);
