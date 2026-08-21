@@ -78,6 +78,12 @@ export interface BreakdownRow {
   cpa: number;
   lp_views: number;
   checkouts: number;
+  cliques_link: number;
+  alcance: number;
+  frequencia: number;
+  cpm: number;
+  ctr: number;
+  cpc: number;
   status: BreakdownStatus;
 }
 

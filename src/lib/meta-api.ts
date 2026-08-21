@@ -652,7 +652,7 @@ export async function createAdV2(adsetId: string, name: string, creativeId: stri
 
 // --- Análise Profunda: quebras por conjunto / posicionamento / público ------
 
-const ANALYSIS_FIELDS = 'spend,impressions,clicks,actions,action_values';
+const ANALYSIS_FIELDS = 'spend,impressions,reach,frequency,cpm,inline_link_clicks,actions,action_values';
 
 /** Classifica uma linha de quebra em escalar / otimizar / pausar. */
 function classify(roas: number, compras: number, spend: number): BreakdownStatus {
@@ -671,6 +671,15 @@ function mapBreakdownRow(insight: any, label: string): BreakdownRow {
   const checkouts = extractAction(insight.actions, ['omni_initiated_checkout', 'initiate_checkout', 'offsite_conversion.fb_pixel_initiate_checkout']);
   const roas = spend > 0 ? faturamento / spend : 0;
   const cpa = compras > 0 ? spend / compras : 0;
+  // cliques_link é SEMPRE inline_link_clicks — nunca cai para `clicks` (todos os
+  // cliques: reação, comentário, foto...). Mesmo critério corrigido no dashboard
+  // em 21/08/2026 (ver NOTES.md) — não reintroduzir a métrica errada aqui.
+  const cliques_link = parseFloat(insight.inline_link_clicks) || 0;
+  const alcance = parseInt(insight.reach, 10) || 0;
+  const frequencia = parseFloat(insight.frequency) || 0;
+  const cpm = parseFloat(insight.cpm) || 0;
+  const ctr = impressoes > 0 ? (cliques_link / impressoes) * 100 : 0;
+  const cpc = cliques_link > 0 ? spend / cliques_link : 0;
   return {
     label,
     spend,
@@ -681,6 +690,12 @@ function mapBreakdownRow(insight: any, label: string): BreakdownRow {
     cpa,
     lp_views,
     checkouts,
+    cliques_link,
+    alcance,
+    frequencia,
+    cpm,
+    ctr,
+    cpc,
     status: classify(roas, compras, spend),
   };
 }
