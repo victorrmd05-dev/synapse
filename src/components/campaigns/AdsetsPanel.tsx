@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, RefreshCw, Pause, Play } from 'lucide-react';
+import { MetaMetricsGrid } from './MetaMetricsGrid';
+import { CampaignMetrics } from '@/types';
 
 type AdsetSaude = 'escalar' | 'otimizar' | 'pausar';
 
@@ -15,6 +17,15 @@ interface AdsetRow {
   roas: number;
   cpa: number;
   saude: AdsetSaude;
+  alcance: number;
+  frequencia: number;
+  cliques_link: number;
+  ctr: number;
+  cpc: number;
+  cpm: number;
+  landing_page_views: number;
+  checkouts_iniciados: number;
+  valor_conversao: number;
 }
 
 type ActionState = 'idle' | 'acting' | 'error';
@@ -52,6 +63,48 @@ function entregaBadge(effectiveStatus: string) {
   );
 }
 
+/** Mesmos limiares de `computeEscalaStatus` em src/lib/meta-api.ts — duplicado
+ * localmente porque este é um componente client e aquele módulo é server-only. */
+function escalaStatusDoConjunto(roas: number, compras: number): CampaignMetrics['escala_status'] {
+  if (compras >= 1 && roas >= 2) return 'escalavel';
+  if (roas >= 1) return 'otimizar';
+  return 'nao_escalar';
+}
+
+/** Converte a linha do conjunto (formato AdsetOverviewRow) no formato que o
+ * MetaMetricsGrid já sabe renderizar — o mesmo componente usado pela campanha. */
+function adsetRowToCampaignMetrics(row: AdsetRow): CampaignMetrics {
+  const connect_rate = row.cliques_link > 0 ? Math.min(row.landing_page_views / row.cliques_link, 1) : 0;
+  const conversao_lp = row.landing_page_views > 0 ? row.checkouts_iniciados / row.landing_page_views : 0;
+  const conversao_checkout = row.checkouts_iniciados > 0 ? row.compras / row.checkouts_iniciados : 0;
+  const conversao_global = row.impressoes > 0 ? row.compras / row.impressoes : 0;
+  return {
+    id: row.id,
+    campaign_id: row.id,
+    data: new Date().toISOString(),
+    impressoes: row.impressoes,
+    alcance: row.alcance,
+    frequencia: row.frequencia,
+    cliques_link: row.cliques_link,
+    ctr: row.ctr,
+    cpc: row.cpc,
+    cpm: row.cpm,
+    valor_gasto: row.spend,
+    landing_page_views: row.landing_page_views,
+    checkouts_iniciados: row.checkouts_iniciados,
+    compras: row.compras,
+    valor_conversao: row.valor_conversao,
+    roas: row.roas,
+    cpa: row.cpa,
+    connect_rate,
+    conversao_lp,
+    conversao_checkout,
+    conversao_global,
+    escala_status: escalaStatusDoConjunto(row.roas, row.compras),
+    criado_em: new Date().toISOString(),
+  };
+}
+
 /**
  * Painel "Conjuntos de Anúncios" — sempre visível, sem depender da Análise
  * Profunda. Lê /api/meta/adsets/list e permite pausar/ativar cada conjunto
@@ -67,6 +120,7 @@ export function AdsetsPanel({
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<Record<string, ActionState>>({});
   const [actionErr, setActionErr] = useState<Record<string, string>>({});
+  const [selectedAdsetId, setSelectedAdsetId] = useState<string | null>(null);
 
   const fetchAdsets = useCallback(async () => {
     setLoading(true);
@@ -89,6 +143,16 @@ export function AdsetsPanel({
     setActionErr({});
     fetchAdsets();
   }, [fetchAdsets]);
+
+  // Seleciona o conjunto de maior gasto por padrão (rows já vem ordenado por
+  // spend em fetchAdsetsOverview). Mantém a seleção atual se ela ainda existir
+  // na lista nova (ex.: só métricas mudaram, não a lista de conjuntos).
+  useEffect(() => {
+    setSelectedAdsetId((prev) => {
+      if (prev && rows.some((r) => r.id === prev)) return prev;
+      return rows[0]?.id ?? null;
+    });
+  }, [rows]);
 
   const handleToggle = async (row: AdsetRow) => {
     const ativo = row.effective_status === 'ACTIVE';
@@ -121,6 +185,8 @@ export function AdsetsPanel({
       setActionErr((er) => ({ ...er, [row.id]: e?.message || 'Erro de rede.' }));
     }
   };
+
+  const selectedAdset = rows.find((r) => r.id === selectedAdsetId) || null;
 
   return (
     <div className="bg-[#0F0F13] border border-[#2A2A38] rounded-xl p-6">
@@ -183,8 +249,17 @@ export function AdsetsPanel({
                 {rows.map((r) => {
                   const state = actionState[r.id] || 'idle';
                   const ativo = r.effective_status === 'ACTIVE';
+                  const selecionado = r.id === selectedAdsetId;
                   return (
-                    <tr key={r.id} className="border-t border-[#1E1E28] hover:bg-[#16161d]">
+                    <tr
+                      key={r.id}
+                      onClick={() => setSelectedAdsetId(r.id)}
+                      className={`border-t cursor-pointer transition-colors ${
+                        selecionado
+                          ? 'border-[#1E1E28] bg-[#6366F1]/10 border-l-2 border-l-[#6366F1]'
+                          : 'border-[#1E1E28] hover:bg-[#16161d]'
+                      }`}
+                    >
                       <td className="px-4 py-2 text-[#F1F1F3] max-w-[220px] truncate" title={r.name}>
                         {r.name}
                       </td>
@@ -215,7 +290,10 @@ export function AdsetsPanel({
                       </td>
                       <td className="px-4 py-2 text-right">
                         <button
-                          onClick={() => handleToggle(r)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggle(r);
+                          }}
                           disabled={state === 'acting'}
                           title={state === 'error' ? actionErr[r.id] : ativo ? 'Pausar na conta real' : 'Reativar na conta real'}
                           className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors disabled:opacity-50 ${
@@ -240,6 +318,18 @@ export function AdsetsPanel({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {selectedAdset && (
+        <div className="mt-2">
+          <h4 className="text-[12px] font-bold text-[#F1F1F3] mb-1">
+            Métricas do conjunto: <span className="text-[#6366F1]">{selectedAdset.name}</span>
+          </h4>
+          <MetaMetricsGrid
+            metrics={adsetRowToCampaignMetrics(selectedAdset)}
+            rangeLabel={rangeLabel}
+          />
         </div>
       )}
     </div>
