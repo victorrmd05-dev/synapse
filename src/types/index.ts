@@ -93,6 +93,31 @@ export interface CampaignAnalysis {
   byAge: BreakdownRow[];
 }
 
+// --- Visão por conjunto (painel sempre visível, sem Análise Profunda) -----
+
+export interface AdsetOverviewRow {
+  id: string;
+  name: string;
+  status: string;
+  effective_status: string;
+  daily_budget?: string;
+  spend: number;
+  impressoes: number;
+  compras: number;
+  roas: number;
+  cpa: number;
+  saude: BreakdownStatus;
+  alcance: number;
+  frequencia: number;
+  cliques_link: number;
+  ctr: number;
+  cpc: number;
+  cpm: number;
+  landing_page_views: number;
+  checkouts_iniciados: number;
+  valor_conversao: number;
+}
+
 export interface DeepLeak {
   tipo: string;
   descricao: string;

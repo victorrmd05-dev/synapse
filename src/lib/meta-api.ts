@@ -5,6 +5,7 @@ import type {
   CampaignAnalysis,
   BreakdownRow,
   BreakdownStatus,
+  AdsetOverviewRow,
 } from '@/types';
 
 const META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN;
@@ -750,29 +751,6 @@ export async function fetchCampaignAnalysis(
 }
 
 // --- Visão por conjunto (painel sempre visível, sem Análise Profunda) -------
-
-export interface AdsetOverviewRow {
-  id: string;
-  name: string;
-  status: string;
-  effective_status: string;
-  daily_budget?: string;
-  spend: number;
-  impressoes: number;
-  compras: number;
-  roas: number;
-  cpa: number;
-  saude: BreakdownStatus;
-  alcance: number;
-  frequencia: number;
-  cliques_link: number;
-  ctr: number;
-  cpc: number;
-  cpm: number;
-  landing_page_views: number;
-  checkouts_iniciados: number;
-  valor_conversao: number;
-}
 
 /**
  * Lista os conjuntos de uma campanha com status de entrega + métricas do período,

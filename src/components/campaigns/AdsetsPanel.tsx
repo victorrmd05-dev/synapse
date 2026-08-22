@@ -1,32 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, RefreshCw, Pause, Play } from 'lucide-react';
 import { MetaMetricsGrid } from './MetaMetricsGrid';
-import { CampaignMetrics } from '@/types';
-
-type AdsetSaude = 'escalar' | 'otimizar' | 'pausar';
-
-interface AdsetRow {
-  id: string;
-  name: string;
-  status: string;
-  effective_status: string;
-  daily_budget?: string;
-  spend: number;
-  impressoes: number;
-  compras: number;
-  roas: number;
-  cpa: number;
-  saude: AdsetSaude;
-  alcance: number;
-  frequencia: number;
-  cliques_link: number;
-  ctr: number;
-  cpc: number;
-  cpm: number;
-  landing_page_views: number;
-  checkouts_iniciados: number;
-  valor_conversao: number;
-}
+import { CampaignMetrics, AdsetOverviewRow, BreakdownStatus } from '@/types';
 
 type ActionState = 'idle' | 'acting' | 'error';
 
@@ -38,7 +13,7 @@ interface AdsetsPanelProps {
   rangeLabel?: string;
 }
 
-const SAUDE_STYLE: Record<AdsetSaude, { cls: string; label: string }> = {
+const SAUDE_STYLE: Record<BreakdownStatus, { cls: string; label: string }> = {
   escalar: { cls: 'text-[#22C55E] bg-[#22C55E]/10 border-[#22C55E]/20', label: 'ESCALAR' },
   otimizar: { cls: 'text-[#EAB308] bg-[#EAB308]/10 border-[#EAB308]/20', label: 'OTIMIZAR' },
   pausar: { cls: 'text-[#EF4444] bg-[#EF4444]/10 border-[#EF4444]/20', label: 'PAUSAR' },
@@ -73,14 +48,14 @@ function escalaStatusDoConjunto(roas: number, compras: number): CampaignMetrics[
 
 /** Converte a linha do conjunto (formato AdsetOverviewRow) no formato que o
  * MetaMetricsGrid já sabe renderizar — o mesmo componente usado pela campanha. */
-function adsetRowToCampaignMetrics(row: AdsetRow): CampaignMetrics {
+function adsetRowToCampaignMetrics(row: AdsetOverviewRow, campaignId: string): CampaignMetrics {
   const connect_rate = row.cliques_link > 0 ? Math.min(row.landing_page_views / row.cliques_link, 1) : 0;
   const conversao_lp = row.landing_page_views > 0 ? row.checkouts_iniciados / row.landing_page_views : 0;
   const conversao_checkout = row.checkouts_iniciados > 0 ? row.compras / row.checkouts_iniciados : 0;
   const conversao_global = row.impressoes > 0 ? row.compras / row.impressoes : 0;
   return {
     id: row.id,
-    campaign_id: row.id,
+    campaign_id: campaignId,
     data: new Date().toISOString(),
     impressoes: row.impressoes,
     alcance: row.alcance,
@@ -115,7 +90,7 @@ export function AdsetsPanel({
   rangeQuery = 'range=last_30d',
   rangeLabel = 'Últimos 30 dias',
 }: AdsetsPanelProps) {
-  const [rows, setRows] = useState<AdsetRow[]>([]);
+  const [rows, setRows] = useState<AdsetOverviewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<Record<string, ActionState>>({});
@@ -154,7 +129,7 @@ export function AdsetsPanel({
     });
   }, [rows]);
 
-  const handleToggle = async (row: AdsetRow) => {
+  const handleToggle = async (row: AdsetOverviewRow) => {
     const ativo = row.effective_status === 'ACTIVE';
     const alvo = ativo ? 'PAUSED' : 'ACTIVE';
     const ok = window.confirm(
@@ -327,7 +302,7 @@ export function AdsetsPanel({
             Métricas do conjunto: <span className="text-[#6366F1]">{selectedAdset.name}</span>
           </h4>
           <MetaMetricsGrid
-            metrics={adsetRowToCampaignMetrics(selectedAdset)}
+            metrics={adsetRowToCampaignMetrics(selectedAdset, campaignId)}
             rangeLabel={rangeLabel}
           />
         </div>
