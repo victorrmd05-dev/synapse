@@ -553,8 +553,14 @@ function CampanhasInner() {
             onSelectAdset={setSelectedAdsetId}
           />
 
-          {/* Criativos dos anúncios (imagem + copy) */}
-          <AdCreatives campaignId={selected.meta_campaign_id} />
+          {/* Criativos dos anúncios (imagem + copy + métricas, filtrável por conjunto) */}
+          <AdCreatives
+            campaignId={selected.meta_campaign_id}
+            rangeQuery={rangeToQuery(range)}
+            rangeLabel={rangeLabel(range)}
+            selectedAdsetId={selectedAdsetId}
+            onSelectAdset={setSelectedAdsetId}
+          />
 
           <OptimizationPlan
             plan={selectedPlan}

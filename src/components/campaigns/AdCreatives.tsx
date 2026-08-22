@@ -1,21 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ImageIcon, ImageOff, RefreshCw, X, ExternalLink, Eye } from 'lucide-react';
-
-interface Creative {
-  id: string;
-  adId: string;
-  name: string;
-  status: string;
-  title: string;
-  body: string;
-  imageUrl?: string;
-  videoUrl?: string;
-  creativeId?: string;
-}
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ImageIcon, ImageOff, RefreshCw, X, ExternalLink, Eye, Pause, Play } from 'lucide-react';
+import type { AdOverviewRow } from '@/types';
 
 interface AdCreativesProps {
   campaignId: string;
+  /** Query string do período (ex.: "range=last_7d" ou "since=...&until=..."). */
+  rangeQuery?: string;
+  /** Rótulo humano do período (ex.: "Últimos 7 dias"). */
+  rangeLabel?: string;
+  /** Conjunto selecionado — controlado pelo pai, compartilhado com AdsetsPanel. */
+  selectedAdsetId: string | null;
+  onSelectAdset: (id: string) => void;
 }
+
+type ActionState = 'idle' | 'acting' | 'error';
 
 /** Formatos da Ad Preview API — rótulos amigáveis. */
 const PREVIEW_FORMATS: { format: string; label: string }[] = [
@@ -25,6 +23,13 @@ const PREVIEW_FORMATS: { format: string; label: string }[] = [
   { format: 'INSTAGRAM_STORY', label: 'Story' },
   { format: 'INSTAGRAM_REELS', label: 'Reels' },
 ];
+
+const brl = (n: number) =>
+  `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Mesmos limiares de cor de ROAS usados no AdsetsPanel. */
+const roasColor = (roas: number) =>
+  roas >= 2 ? 'text-[#22C55E]' : roas >= 1 ? 'text-[#EAB308]' : 'text-[#EF4444]';
 
 function statusBadge(status: string) {
   const on = status === 'ACTIVE';
@@ -41,10 +46,10 @@ function statusBadge(status: string) {
   );
 }
 
-function Thumb({ creative, size }: { creative: Creative; size: 'card' | 'modal' }) {
+function Thumb({ ad, size }: { ad: AdOverviewRow; size: 'card' | 'modal' }) {
   const [broken, setBroken] = useState(false);
   const cls = size === 'card' ? 'w-full h-40 object-cover' : 'w-full max-h-[380px] object-contain bg-black';
-  if (!creative.imageUrl || broken) {
+  if (!ad.imageUrl || broken) {
     return (
       <div className={`${size === 'card' ? 'h-40' : 'h-56'} w-full flex flex-col items-center justify-center gap-2 bg-[#16161d] text-[#8B8BA0]`}>
         <ImageOff size={20} />
@@ -53,20 +58,58 @@ function Thumb({ creative, size }: { creative: Creative; size: 'card' | 'modal' 
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={creative.imageUrl} alt={creative.name} className={cls} onError={() => setBroken(true)} />;
+  return <img src={ad.imageUrl} alt={ad.name} className={cls} onError={() => setBroken(true)} />;
+}
+
+/** Mini-grid de métricas do anúncio, usado dentro do modal expandido. */
+function AdMiniMetrics({ ad }: { ad: AdOverviewRow }) {
+  return (
+    <div className="grid grid-cols-5 gap-2 py-3 border-y border-[#2A2A38]">
+      <div>
+        <span className="block text-[9px] uppercase tracking-wider text-[#8B8BA0]">Gasto</span>
+        <span className="block text-[12px] font-bold text-[#F1F1F3]">{brl(ad.spend)}</span>
+      </div>
+      <div>
+        <span className="block text-[9px] uppercase tracking-wider text-[#8B8BA0]">CTR</span>
+        <span className="block text-[12px] font-bold text-[#F1F1F3]">{ad.ctr.toFixed(2)}%</span>
+      </div>
+      <div>
+        <span className="block text-[9px] uppercase tracking-wider text-[#8B8BA0]">CPC</span>
+        <span className="block text-[12px] font-bold text-[#F1F1F3]">{brl(ad.cpc)}</span>
+      </div>
+      <div>
+        <span className="block text-[9px] uppercase tracking-wider text-[#8B8BA0]">Checkouts/Compras</span>
+        <span className="block text-[12px] font-bold text-[#F1F1F3]">{ad.checkouts_iniciados} / {ad.compras}</span>
+      </div>
+      <div>
+        <span className="block text-[9px] uppercase tracking-wider text-[#8B8BA0]">ROAS</span>
+        <span className={`block text-[12px] font-bold ${roasColor(ad.roas)}`}>{ad.roas.toFixed(2)}</span>
+      </div>
+    </div>
+  );
 }
 
 /**
- * Grid de criativos dos anúncios da campanha (imagem + copy), com modal
- * expandido e link direto pro Gerenciador de Anúncios da Meta.
- * Lê GET /api/meta/creatives?campaignId=X.
+ * Grid de criativos dos anúncios da campanha (imagem + copy + métricas), com
+ * abas por conjunto (sincronizadas com AdsetsPanel + "Todos"), pausar/ativar
+ * por anúncio, modal expandido e link direto pro Gerenciador de Anúncios.
+ * Lê GET /api/meta/creatives?campaignId=X&range=Y.
  */
-export function AdCreatives({ campaignId }: AdCreativesProps) {
-  const [creatives, setCreatives] = useState<Creative[]>([]);
+export function AdCreatives({
+  campaignId,
+  rangeQuery = 'range=last_30d',
+  rangeLabel = 'Últimos 30 dias',
+  selectedAdsetId,
+  onSelectAdset,
+}: AdCreativesProps) {
+  const [ads, setAds] = useState<AdOverviewRow[]>([]);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Creative | null>(null);
+  const [selected, setSelected] = useState<AdOverviewRow | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [actionState, setActionState] = useState<Record<string, ActionState>>({});
+  const [actionErr, setActionErr] = useState<Record<string, string>>({});
 
   // Visualização da publicação (Ad Preview oficial da Meta)
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
@@ -74,34 +117,49 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const fetchCreatives = useCallback(async () => {
+  const fetchAds = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/meta/creatives?campaignId=${campaignId}`);
+      const res = await fetch(`/api/meta/creatives?campaignId=${campaignId}&${rangeQuery}`);
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Falha ao buscar os criativos.');
-      setCreatives(data.creatives || []);
+      setAds(data.ads || []);
       setAccountId(data.accountId || null);
     } catch (e: any) {
       setError(e?.message || 'Erro ao buscar os criativos.');
     } finally {
       setLoading(false);
     }
-  }, [campaignId]);
+  }, [campaignId, rangeQuery]);
 
   useEffect(() => {
-    setCreatives([]);
+    setAds([]);
     setSelected(null);
-    fetchCreatives();
-  }, [fetchCreatives]);
+    fetchAds();
+  }, [fetchAds]);
+
+  // Conjunto trocou (via AdsetsPanel ou aba própria) → sai do modo "Todos".
+  useEffect(() => {
+    setShowAll(false);
+  }, [selectedAdsetId]);
 
   // Troca de anúncio → limpa o preview da publicação
   useEffect(() => {
     setPreviewHtml(null);
     setPreviewFormat(null);
     setPreviewError(null);
-  }, [selected?.adId]);
+  }, [selected?.id]);
+
+  const adsetTabs = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ad of ads) map.set(ad.adsetId, ad.adsetName);
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [ads]);
+
+  const visibleAds = showAll || !selectedAdsetId ? ads : ads.filter((a) => a.adsetId === selectedAdsetId);
 
   const loadPreview = async (format: string) => {
     if (!selected) return;
@@ -110,7 +168,7 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
     setPreviewError(null);
     setPreviewHtml(null);
     try {
-      const res = await fetch(`/api/meta/preview?adId=${selected.adId}&format=${format}`);
+      const res = await fetch(`/api/meta/preview?adId=${selected.id}&format=${format}`);
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Falha ao gerar a visualização.');
       setPreviewHtml(data.html);
@@ -118,6 +176,38 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
       setPreviewError(e?.message || 'Erro ao buscar a visualização.');
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  const handleToggle = async (ad: AdOverviewRow) => {
+    const ativo = ad.effective_status === 'ACTIVE';
+    const alvo = ativo ? 'PAUSED' : 'ACTIVE';
+    const ok = window.confirm(
+      ativo
+        ? `Pausar o anúncio "${ad.name}" na conta REAL da Meta?\n\nIsso interrompe a entrega — reversível a qualquer momento.`
+        : `Reativar o anúncio "${ad.name}" na conta REAL da Meta?\n\nEle volta a entregar (e a gastar) imediatamente.`
+    );
+    if (!ok) return;
+    setActionState((s) => ({ ...s, [ad.id]: 'acting' }));
+    try {
+      const res = await fetch('/api/meta/ad', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adId: ad.id, status: alvo }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionState((s) => ({ ...s, [ad.id]: 'idle' }));
+        setAds((prev) =>
+          prev.map((a) => (a.id === ad.id ? { ...a, status: alvo, effective_status: alvo } : a))
+        );
+      } else {
+        setActionState((s) => ({ ...s, [ad.id]: 'error' }));
+        setActionErr((e) => ({ ...e, [ad.id]: data.error || 'Falha ao atualizar.' }));
+      }
+    } catch (e: any) {
+      setActionState((s) => ({ ...s, [ad.id]: 'error' }));
+      setActionErr((er) => ({ ...er, [ad.id]: e?.message || 'Erro de rede.' }));
     }
   };
 
@@ -134,7 +224,7 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
           <h3 className="text-[15px] font-bold text-[#F1F1F3]">Criativos da Campanha</h3>
         </div>
         <button
-          onClick={fetchCreatives}
+          onClick={fetchAds}
           disabled={loading}
           className="flex items-center gap-2 text-[#8B8BA0] hover:text-[#F1F1F3] px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors disabled:opacity-50"
           title="Recarregar criativos"
@@ -143,9 +233,40 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
           Atualizar
         </button>
       </div>
-      <p className="text-[#8B8BA0] text-[12px] mb-5">
-        O que o público está vendo — imagem e copy de cada anúncio, direto da Meta.
+      <p className="text-[#8B8BA0] text-[12px] mb-4">
+        O que o público está vendo — imagem, copy e métricas de cada anúncio · {rangeLabel}.
       </p>
+
+      {ads.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button
+            onClick={() => setShowAll(true)}
+            className={`px-3 py-1.5 rounded-md border text-[11px] font-medium transition-colors ${
+              showAll
+                ? 'bg-[#6366F1] border-[#6366F1] text-white'
+                : 'border-[#3A3A48] text-[#C7C7D1] hover:bg-[#2A2A38]'
+            }`}
+          >
+            Todos
+          </button>
+          {adsetTabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => {
+                setShowAll(false);
+                onSelectAdset(t.id);
+              }}
+              className={`px-3 py-1.5 rounded-md border text-[11px] font-medium transition-colors ${
+                !showAll && selectedAdsetId === t.id
+                  ? 'bg-[#6366F1] border-[#6366F1] text-white'
+                  : 'border-[#3A3A48] text-[#C7C7D1] hover:bg-[#2A2A38]'
+              }`}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300 mb-4">
@@ -153,46 +274,84 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
         </div>
       )}
 
-      {loading && creatives.length === 0 && !error && (
+      {loading && ads.length === 0 && !error && (
         <div className="flex items-center justify-center py-8 text-[#8B8BA0] text-sm gap-2">
           <RefreshCw size={16} className="animate-spin" />
           Puxando os criativos da Meta...
         </div>
       )}
 
-      {!loading && !error && creatives.length === 0 && (
+      {!loading && !error && ads.length === 0 && (
         <div className="text-center py-8 text-[#8B8BA0] text-sm">
           Nenhum criativo encontrado nesta campanha.
         </div>
       )}
 
-      {creatives.length > 0 && (
+      {!loading && !error && ads.length > 0 && visibleAds.length === 0 && (
+        <div className="text-center py-8 text-[#8B8BA0] text-sm">
+          Nenhum anúncio neste conjunto.
+        </div>
+      )}
+
+      {visibleAds.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {creatives.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelected(c)}
-              className="text-left bg-[#111116] border border-[#2A2A38] hover:border-[#6366F1]/50 rounded-xl overflow-hidden transition-colors group"
-            >
-              <Thumb creative={c} size="card" />
-              <div className="p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-semibold text-[#F1F1F3] truncate" title={c.name}>
-                    {c.name}
-                  </span>
-                  {statusBadge(c.status)}
+          {visibleAds.map((ad) => {
+            const state = actionState[ad.id] || 'idle';
+            const ativo = ad.effective_status === 'ACTIVE';
+            return (
+              <div
+                key={ad.id}
+                onClick={() => setSelected(ad)}
+                className="text-left bg-[#111116] border border-[#2A2A38] hover:border-[#6366F1]/50 rounded-xl overflow-hidden transition-colors group cursor-pointer"
+              >
+                <Thumb ad={ad} size="card" />
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#F1F1F3] truncate" title={ad.name}>
+                      {ad.name}
+                    </span>
+                    {statusBadge(ad.status)}
+                  </div>
+                  {ad.title && (
+                    <p className="text-[11px] text-[#C7C7D1] font-medium truncate" title={ad.title}>
+                      {ad.title}
+                    </p>
+                  )}
+                  {ad.body && (
+                    <p className="text-[11px] text-[#8B8BA0] leading-relaxed line-clamp-2">{ad.body}</p>
+                  )}
+                  <div className="flex items-center justify-between pt-2 border-t border-[#1E1E28]">
+                    <div className="flex items-center gap-3 text-[11px]">
+                      <span className="text-[#F1F1F3]">{brl(ad.spend)}</span>
+                      <span className={`font-bold ${roasColor(ad.roas)}`}>ROAS {ad.roas.toFixed(2)}</span>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggle(ad);
+                      }}
+                      disabled={state === 'acting'}
+                      title={state === 'error' ? actionErr[ad.id] : ativo ? 'Pausar na conta real' : 'Reativar na conta real'}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors disabled:opacity-50 ${
+                        state === 'error'
+                          ? 'text-[#EF4444] border-[#EF4444]/30 hover:bg-[#EF4444]/10'
+                          : 'text-[#F1F1F3] border-[#3A3A48] hover:bg-[#2A2A38]'
+                      }`}
+                    >
+                      {state === 'acting' ? (
+                        <RefreshCw size={12} className="animate-spin" />
+                      ) : ativo ? (
+                        <Pause size={12} />
+                      ) : (
+                        <Play size={12} />
+                      )}
+                      {state === 'error' ? 'Erro' : ativo ? 'Pausar' : 'Ativar'}
+                    </button>
+                  </div>
                 </div>
-                {c.title && (
-                  <p className="text-[11px] text-[#C7C7D1] font-medium truncate" title={c.title}>
-                    {c.title}
-                  </p>
-                )}
-                {c.body && (
-                  <p className="text-[11px] text-[#8B8BA0] leading-relaxed line-clamp-2">{c.body}</p>
-                )}
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -222,7 +381,7 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
               </button>
             </div>
 
-            <Thumb creative={selected} size="modal" />
+            <Thumb ad={selected} size="modal" />
 
             <div className="p-5 space-y-4">
               {selected.title && (
@@ -242,6 +401,8 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
                   Sem texto disponível — criativo de mídia pura ou formato não exposto pela API.
                 </p>
               )}
+
+              <AdMiniMetrics ad={selected} />
 
               {/* Visualização da publicação — Ad Preview oficial da Meta */}
               <div className="pt-4 border-t border-[#2A2A38]">
@@ -293,7 +454,7 @@ export function AdCreatives({ campaignId }: AdCreativesProps) {
               </div>
 
               <a
-                href={managerUrl(selected.adId)}
+                href={managerUrl(selected.id)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-[#2A2A38] hover:bg-[#343446] text-[#F1F1F3] px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
