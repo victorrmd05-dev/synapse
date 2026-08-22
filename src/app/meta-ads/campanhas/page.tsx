@@ -76,6 +76,7 @@ function CampanhasInner() {
   const [diagnostics, setDiagnostics] = useState<Record<string, AIDiagnostic>>({});
   const [plans, setPlans] = useState<Record<string, OptimizationPlanRow>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedAdsetId, setSelectedAdsetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isDiagnosing, setIsDiagnosing] = useState(false);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
@@ -193,6 +194,7 @@ function CampanhasInner() {
     setDeep(null);
     setDeepError(null);
     setSaveState('idle');
+    setSelectedAdsetId(null);
   }, [selectedId]);
 
   // Troca de janela de data → persiste, re-sincroniza as métricas na Meta
@@ -547,6 +549,8 @@ function CampanhasInner() {
             campaignId={selected.meta_campaign_id}
             rangeQuery={rangeToQuery(range)}
             rangeLabel={rangeLabel(range)}
+            selectedAdsetId={selectedAdsetId}
+            onSelectAdset={setSelectedAdsetId}
           />
 
           {/* Criativos dos anúncios (imagem + copy) */}

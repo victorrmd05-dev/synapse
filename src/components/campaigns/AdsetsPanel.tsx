@@ -11,6 +11,9 @@ interface AdsetsPanelProps {
   rangeQuery?: string;
   /** Rótulo humano do período (ex.: "Últimos 7 dias"). */
   rangeLabel?: string;
+  /** Conjunto selecionado — controlado pelo pai, compartilhado com AdCreatives. */
+  selectedAdsetId: string | null;
+  onSelectAdset: (id: string) => void;
 }
 
 const SAUDE_STYLE: Record<BreakdownStatus, { cls: string; label: string }> = {
@@ -89,13 +92,14 @@ export function AdsetsPanel({
   campaignId,
   rangeQuery = 'range=last_30d',
   rangeLabel = 'Últimos 30 dias',
+  selectedAdsetId,
+  onSelectAdset,
 }: AdsetsPanelProps) {
   const [rows, setRows] = useState<AdsetOverviewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<Record<string, ActionState>>({});
   const [actionErr, setActionErr] = useState<Record<string, string>>({});
-  const [selectedAdsetId, setSelectedAdsetId] = useState<string | null>(null);
 
   const fetchAdsets = useCallback(async () => {
     setLoading(true);
@@ -123,11 +127,9 @@ export function AdsetsPanel({
   // spend em fetchAdsetsOverview). Mantém a seleção atual se ela ainda existir
   // na lista nova (ex.: só métricas mudaram, não a lista de conjuntos).
   useEffect(() => {
-    setSelectedAdsetId((prev) => {
-      if (prev && rows.some((r) => r.id === prev)) return prev;
-      return rows[0]?.id ?? null;
-    });
-  }, [rows]);
+    if (selectedAdsetId && rows.some((r) => r.id === selectedAdsetId)) return;
+    if (rows[0]?.id) onSelectAdset(rows[0].id);
+  }, [rows, selectedAdsetId, onSelectAdset]);
 
   const handleToggle = async (row: AdsetOverviewRow) => {
     const ativo = row.effective_status === 'ACTIVE';
@@ -228,7 +230,7 @@ export function AdsetsPanel({
                   return (
                     <tr
                       key={r.id}
-                      onClick={() => setSelectedAdsetId(r.id)}
+                      onClick={() => onSelectAdset(r.id)}
                       className={`border-t cursor-pointer transition-colors ${
                         selecionado
                           ? 'border-[#1E1E28] bg-[#6366F1]/10 border-l-2 border-l-[#6366F1]'
