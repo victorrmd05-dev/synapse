@@ -11,6 +11,10 @@ interface AdCreativesProps {
   /** Conjunto selecionado — controlado pelo pai, compartilhado com AdsetsPanel. */
   selectedAdsetId: string | null;
   onSelectAdset: (id: string) => void;
+  /** Modo "Todos" — controlado pelo pai, para que uma seleção de conjunto
+   * (mesmo repetida) sempre force a volta ao conjunto único. */
+  showAll: boolean;
+  onShowAllChange: (v: boolean) => void;
 }
 
 type ActionState = 'idle' | 'acting' | 'error';
@@ -101,13 +105,14 @@ export function AdCreatives({
   rangeLabel = 'Últimos 30 dias',
   selectedAdsetId,
   onSelectAdset,
+  showAll,
+  onShowAllChange,
 }: AdCreativesProps) {
   const [ads, setAds] = useState<AdOverviewRow[]>([]);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AdOverviewRow | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [actionState, setActionState] = useState<Record<string, ActionState>>({});
   const [actionErr, setActionErr] = useState<Record<string, string>>({});
 
@@ -138,11 +143,6 @@ export function AdCreatives({
     setSelected(null);
     fetchAds();
   }, [fetchAds]);
-
-  // Conjunto trocou (via AdsetsPanel ou aba própria) → sai do modo "Todos".
-  useEffect(() => {
-    setShowAll(false);
-  }, [selectedAdsetId]);
 
   // Troca de anúncio → limpa o preview da publicação
   useEffect(() => {
@@ -240,7 +240,7 @@ export function AdCreatives({
       {ads.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-4">
           <button
-            onClick={() => setShowAll(true)}
+            onClick={() => onShowAllChange(true)}
             className={`px-3 py-1.5 rounded-md border text-[11px] font-medium transition-colors ${
               showAll
                 ? 'bg-[#6366F1] border-[#6366F1] text-white'
@@ -253,7 +253,7 @@ export function AdCreatives({
             <button
               key={t.id}
               onClick={() => {
-                setShowAll(false);
+                onShowAllChange(false);
                 onSelectAdset(t.id);
               }}
               className={`px-3 py-1.5 rounded-md border text-[11px] font-medium transition-colors ${
@@ -310,7 +310,7 @@ export function AdCreatives({
                     <span className="text-[12px] font-semibold text-[#F1F1F3] truncate" title={ad.name}>
                       {ad.name}
                     </span>
-                    {statusBadge(ad.status)}
+                    {statusBadge(ad.effective_status)}
                   </div>
                   {ad.title && (
                     <p className="text-[11px] text-[#C7C7D1] font-medium truncate" title={ad.title}>
@@ -370,7 +370,7 @@ export function AdCreatives({
                 <span className="text-[14px] font-bold text-[#F1F1F3] truncate" title={selected.name}>
                   {selected.name}
                 </span>
-                {statusBadge(selected.status)}
+                {statusBadge(selected.effective_status)}
               </div>
               <button
                 onClick={() => setSelected(null)}

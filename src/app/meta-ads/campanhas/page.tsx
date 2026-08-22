@@ -77,6 +77,7 @@ function CampanhasInner() {
   const [plans, setPlans] = useState<Record<string, OptimizationPlanRow>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedAdsetId, setSelectedAdsetId] = useState<string | null>(null);
+  const [showAllAds, setShowAllAds] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isDiagnosing, setIsDiagnosing] = useState(false);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
@@ -195,6 +196,7 @@ function CampanhasInner() {
     setDeepError(null);
     setSaveState('idle');
     setSelectedAdsetId(null);
+    setShowAllAds(false);
   }, [selectedId]);
 
   // Troca de janela de data → persiste, re-sincroniza as métricas na Meta
@@ -350,6 +352,15 @@ function CampanhasInner() {
       setDeepError(err?.message || 'Erro ao rodar a análise profunda.');
       setDeepLoading(false);
     }
+  };
+
+  // Seleção de conjunto — sempre sai do modo "Todos" ao clicar numa linha do
+  // AdsetsPanel, mesmo que o id clicado já seja o selecionado (React não
+  // re-renderiza um setState com o mesmo valor, então isso não pode depender
+  // de um useEffect assistindo selectedAdsetId).
+  const handleSelectAdset = (id: string) => {
+    setSelectedAdsetId(id);
+    setShowAllAds(false);
   };
 
   const handlePauseAdset = async (adsetId: string, _nome: string) => {
@@ -550,7 +561,7 @@ function CampanhasInner() {
             rangeQuery={rangeToQuery(range)}
             rangeLabel={rangeLabel(range)}
             selectedAdsetId={selectedAdsetId}
-            onSelectAdset={setSelectedAdsetId}
+            onSelectAdset={handleSelectAdset}
           />
 
           {/* Criativos dos anúncios (imagem + copy + métricas, filtrável por conjunto) */}
@@ -559,7 +570,9 @@ function CampanhasInner() {
             rangeQuery={rangeToQuery(range)}
             rangeLabel={rangeLabel(range)}
             selectedAdsetId={selectedAdsetId}
-            onSelectAdset={setSelectedAdsetId}
+            onSelectAdset={handleSelectAdset}
+            showAll={showAllAds}
+            onShowAllChange={setShowAllAds}
           />
 
           <OptimizationPlan
