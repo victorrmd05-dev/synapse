@@ -118,6 +118,29 @@ export interface AdsetOverviewRow {
   valor_conversao: number;
 }
 
+// --- Visão por anúncio (galeria de Criativos filtrável por conjunto) ------
+
+export interface AdOverviewRow {
+  id: string;
+  name: string;
+  status: string;
+  effective_status: string;
+  adsetId: string;
+  adsetName: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
+  videoUrl?: string;
+  creativeId?: string;
+  spend: number;
+  ctr: number;
+  cpc: number;
+  compras: number;
+  checkouts_iniciados: number;
+  roas: number;
+  cpa: number;
+}
+
 export interface DeepLeak {
   tipo: string;
   descricao: string;

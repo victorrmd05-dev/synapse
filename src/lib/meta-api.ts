@@ -6,6 +6,7 @@ import type {
   BreakdownRow,
   BreakdownStatus,
   AdsetOverviewRow,
+  AdOverviewRow,
 } from '@/types';
 
 const META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN;
@@ -806,6 +807,125 @@ export async function fetchAdsetsOverview(
     .sort((a, b) => b.spend - a.spend);
 }
 
+// --- Visão por anúncio (galeria de Criativos, com criativo + métricas) -----
+
+/**
+ * Lista os anúncios de uma campanha com criativo (imagem + copy) e métricas do
+ * período, mesclando /ads (config + criativo) com /insights?level=ad (números).
+ * Usa v21.0 da Graph API (não a constante GRAPH em v19.0) porque o sub-campo
+ * aninhado `creative.thumbnail_width(...)` só foi validado nessa versão — ver
+ * a rota original /api/meta/creatives, de onde esta função herda a lógica.
+ */
+export async function fetchAdsOverview(
+  campaignId: string,
+  date: DateParams | string = { preset: 'last_30d' }
+): Promise<AdOverviewRow[]> {
+  if (!META_ACCESS_TOKEN || !AD_ACCOUNT_ID) {
+    throw new Error('Credenciais Meta ausentes no .env.local');
+  }
+
+  const adsUrl =
+    `https://graph.facebook.com/v21.0/${campaignId}/ads?fields=name,status,effective_status,adset_id,adset{name},creative.thumbnail_width(512).thumbnail_height(512){id,title,body,image_url,thumbnail_url,image_hash,asset_feed_spec,object_story_spec}` +
+    `&access_token=${META_ACCESS_TOKEN}&limit=50`;
+
+  const [adsResp, insights] = await Promise.all([
+    fetch(adsUrl, { cache: 'no-store' }).then((r) => r.json()),
+    fetchInsightRows(campaignId, `level=ad&${dateQuery(date)}&fields=ad_id,ad_name,${ANALYSIS_FIELDS}&limit=300`),
+  ]);
+
+  if (adsResp.error) throw new Error(adsResp.error.message);
+
+  const ads = adsResp.data || [];
+
+  // Criativos Advantage+ (asset_feed_spec) só trazem o HASH da imagem —
+  // resolve em URL cheia via /adimages (uma chamada em lote, best-effort).
+  const hashes = new Set<string>();
+  for (const ad of ads) {
+    const c = ad.creative || {};
+    if (c.image_hash) hashes.add(c.image_hash);
+    for (const img of c.asset_feed_spec?.images || []) if (img.hash) hashes.add(img.hash);
+    const ossHash = c.object_story_spec?.link_data?.image_hash;
+    if (ossHash) hashes.add(ossHash);
+  }
+  const hashUrl = new Map<string, string>();
+  if (hashes.size > 0) {
+    try {
+      const hu = `https://graph.facebook.com/v21.0/${AD_ACCOUNT_ID}/adimages?hashes=${encodeURIComponent(JSON.stringify(Array.from(hashes)))}&fields=hash,url&access_token=${META_ACCESS_TOKEN}`;
+      const hd = await (await fetch(hu, { cache: 'no-store' })).json();
+      for (const img of hd.data || []) if (img.hash && img.url) hashUrl.set(img.hash, img.url);
+    } catch {
+      // segue com o thumbnail 512px
+    }
+  }
+
+  const metricById = new Map<string, BreakdownRow>();
+  for (const r of insights) {
+    metricById.set(r.ad_id, mapBreakdownRow(r, r.ad_name || 'Anúncio'));
+  }
+
+  return ads.map((ad: any) => {
+    const c = ad.creative || {};
+    const afs = c.asset_feed_spec;
+    const linkData = c.object_story_spec?.link_data || c.object_story_spec?.video_data || {};
+
+    const title = c.title || afs?.titles?.[0]?.text || linkData.name || linkData.title || '';
+    const body = c.body || afs?.bodies?.[0]?.text || linkData.message || linkData.description || '';
+
+    const afsHash = afs?.images?.[0]?.hash;
+    const imageUrl =
+      c.image_url ||
+      (c.image_hash && hashUrl.get(c.image_hash)) ||
+      (afsHash && hashUrl.get(afsHash)) ||
+      (linkData.image_hash && hashUrl.get(linkData.image_hash)) ||
+      linkData.picture ||
+      c.thumbnail_url ||
+      '';
+    const videoUrl = afs?.videos?.[0]?.url || linkData.video_id || '';
+
+    const m = metricById.get(ad.id);
+
+    return {
+      id: ad.id as string,
+      name: (ad.name as string) || '',
+      status: (ad.status as string) || 'UNKNOWN',
+      effective_status: (ad.effective_status as string) || ad.status || 'UNKNOWN',
+      adsetId: ad.adset_id as string,
+      adsetName: (ad.adset?.name as string) || 'Conjunto',
+      title,
+      body,
+      imageUrl,
+      videoUrl,
+      creativeId: c.id,
+      spend: m?.spend ?? 0,
+      ctr: m?.ctr ?? 0,
+      cpc: m?.cpc ?? 0,
+      compras: m?.compras ?? 0,
+      checkouts_iniciados: m?.checkouts ?? 0,
+      roas: m?.roas ?? 0,
+      cpa: m?.cpa ?? 0,
+    };
+  });
+}
+
+/** Chamada de escrita compartilhada por qualquer nó da Graph API (adset, ad, ...). */
+async function setMetaEntityStatus(
+  id: string,
+  status: 'PAUSED' | 'ACTIVE'
+): Promise<{ success: boolean; error?: string }> {
+  if (!META_ACCESS_TOKEN) {
+    return { success: false, error: 'META_ACCESS_TOKEN ausente no .env.local.' };
+  }
+  try {
+    const params = new URLSearchParams({ status, access_token: META_ACCESS_TOKEN });
+    const res = await fetch(`${GRAPH}/${id}?${params.toString()}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.error) return { success: false, error: data.error.message };
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e?.message || 'Falha ao atualizar o status.' };
+  }
+}
+
 /**
  * Altera o status de um conjunto (ad set) na conta real — PAUSED ou ACTIVE.
  * Requer que o token tenha permissão de escrita (ads_management).
@@ -814,18 +934,18 @@ export async function updateAdsetStatus(
   adsetId: string,
   status: 'PAUSED' | 'ACTIVE'
 ): Promise<{ success: boolean; error?: string }> {
-  if (!META_ACCESS_TOKEN) {
-    return { success: false, error: 'META_ACCESS_TOKEN ausente no .env.local.' };
-  }
-  try {
-    const params = new URLSearchParams({ status, access_token: META_ACCESS_TOKEN });
-    const res = await fetch(`${GRAPH}/${adsetId}?${params.toString()}`, { method: 'POST' });
-    const data = await res.json();
-    if (data.error) return { success: false, error: data.error.message };
-    return { success: true };
-  } catch (e: any) {
-    return { success: false, error: e?.message || 'Falha ao atualizar o conjunto.' };
-  }
+  return setMetaEntityStatus(adsetId, status);
+}
+
+/**
+ * Altera o status de um anúncio na conta real — PAUSED ou ACTIVE.
+ * Requer que o token tenha permissão de escrita (ads_management).
+ */
+export async function updateAdStatus(
+  adId: string,
+  status: 'PAUSED' | 'ACTIVE'
+): Promise<{ success: boolean; error?: string }> {
+  return setMetaEntityStatus(adId, status);
 }
 
 /**
