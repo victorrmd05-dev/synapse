@@ -57,6 +57,25 @@ function aplicarAlavancas(
     const max = Number(seg.idade_max);
     if (Number.isFinite(min) && min >= 13) targeting.age_min = min;
     if (Number.isFinite(max) && max <= 65) targeting.age_max = max;
+    // Público Advantage+ (clonado da fonte) trata age_max como SUGESTÃO, não
+    // teto — a Graph API rejeita qualquer age_max < 65 enquanto
+    // `advantage_audience` estiver ligado ("controle de idade máxima não pode
+    // ser definido como menos de 65 anos", subcode 1870189). O plano corta
+    // faixa etária de propósito (decisão da Análise Profunda), então precisa
+    // valer como teto rígido — desliga o Advantage+ Audience neste conjunto.
+    // Confirmado em teste isolado (criar/apagar conjunto real) em 23/08/2026:
+    // desligar só `advantage_audience` NÃO basta — `individual_setting.age`
+    // continua sinalizando automação de idade e a Meta mantém a rejeição.
+    // Os dois têm que ir a zero juntos.
+    if (targeting.age_max < 65 && targeting.targeting_automation) {
+      targeting.targeting_automation.advantage_audience = 0;
+      if (targeting.targeting_automation.individual_setting) {
+        targeting.targeting_automation.individual_setting.age = 0;
+      }
+      avisos.push(
+        `Público Advantage+ desligado neste conjunto — a Meta trata idade máxima como sugestão enquanto ele está ligado, e o plano pediu corte rígido até ${targeting.age_max} anos.`
+      );
+    }
     if (Array.isArray(seg.generos) && seg.generos.length > 0) {
       // Meta: 1 = masculino, 2 = feminino. Omitir = todos.
       const g = seg.generos
@@ -206,6 +225,12 @@ export async function POST(request: Request) {
 
         // Targeting: clona o da fonte e aplica as alavancas da Análise Profunda
         const targeting = a.targeting ? JSON.parse(JSON.stringify(a.targeting)) : { geo_locations: { countries: ['BR'] } };
+        // `age_range` é um campo de ECO que o GET devolve (derivado de age_min/age_max)
+        // mas a Graph API não aceita de volta no POST se não bater com o age_min/age_max
+        // que estamos mandando — sobra da fonte (ex.: [18,65]) rejeita o create inteiro
+        // com "Faixa etária inválida" (subcode 1359201), mesmo com age_min/age_max
+        // válidos. Confirmado isolando o campo em teste direto na Graph API em 23/08/2026.
+        delete targeting.age_range;
         aplicarAlavancas(targeting, seg, pos, removerAN, somenteMobile, avisos);
 
         const novoAdsetId = await createAdSetV2({
@@ -217,6 +242,8 @@ export async function POST(request: Request) {
           targeting,
           promotedObject: a.promoted_object,
           destinationType: a.destination_type,
+          regionalRegulatedCategories: a.regional_regulated_categories,
+          regionalRegulationIdentities: a.regional_regulation_identities,
         });
         criados.adsets.push({ origem: a.id, novo: novoAdsetId, budget_cents: budgetCents });
 

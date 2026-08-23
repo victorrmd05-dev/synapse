@@ -9,7 +9,23 @@
 > aqui é **o presente**: o que está aberto, o que morde, e a sessão mais recente.
 > Módulo fechado sai daqui e vai para o arquivo — é o que impede o arquivo de virar sedimento.
 
-**Última atualização: 23/08/2026.** 🐛 **Diagnóstico de IA travado em "Gerando..." pra sempre**
+**Última atualização: 23/08/2026 (noite).** 🚀 **"Executar plano de otimização" corrigido** —
+eram **três bugs empilhados** na Graph API (`age_range` obsoleto rejeitando o clone do
+targeting; declaração de Anunciante/Pagador agora exigida **por conjunto**, não só na conta,
+`regional_regulated_categories`/`regional_regulation_identities`; público Advantage+ que trava
+`age_max` em 65 como "sugestão" — precisa desligar `advantage_audience` **e**
+`individual_setting.age` juntos). Os três isolados com teste real na API (criar/apagar
+campanha de teste a cada hipótese) antes de mexer no código — ver
+`🚀 Executar otimização: 3 bugs da Graph API (23/08 noite)`. 📅 **Janela "últimos N dias"
+alinhada com o Gerenciador** — `date_preset` da Graph API exclui o dia corrente, o chip do
+Gerenciador inclui; `dateQuery()` agora usa `time_range` explícito. ⚠️ **Incidente:
+sobrescrevi um relatório salvo** testando a rota `/api/diagnostics/save` com a campanha real
+em vez de uma descartável — lição registrada. 🐛 **`.next` corrompido por dois `next dev`
+concorrentes** apontando pra mesma pasta — mesma classe da armadilha #4, mas com `dev`+`dev`,
+não só `build`+`dev`. Ver `🚀 Executar otimização: 3 bugs da Graph API (23/08 noite)` pros
+detalhes completos.
+
+**Última atualização anterior: 23/08/2026 (tarde).** 🐛 **Diagnóstico de IA travado em "Gerando..." pra sempre**
 — causa raiz: `src/lib/openai.ts` cria o client da OpenAI no nível do módulo, e o SDK explode no
 construtor quando `OPENAI_API_KEY` vem vazia (política do projeto: OpenAI é provider pago, só
 liga por escolha explícita). Como `generateWithProvider.ts` importa esse módulo incondicional,
@@ -573,6 +589,113 @@ push completou (`bb91cf5..3fbb71c`).
 `b5dc63b` (fix diagnóstico) · `4dff78b` (métricas de funil + lucro + unificação Conversão
 Global) · `d959456` (4º card/coluna Conversão Global) · `3fbb71c` (Hook Rate/Hold Rate +
 Fase 2 de Criativos por Conjunto bundlada).
+
+## 📄 Anúncio da Meta sobre atribuição de clique — lido, sem impacto na implementação do FOP
+
+Documento salvo em `documentos/Simplifying Ad Measurement for a Social-First World.md`
+(post oficial da Meta, 03/03/2026). Analisado contra a skill `fop-tracking` para ver se muda
+algo do framework — **não muda nada técnico**, mas vale registrar o que a Meta está alterando
+no Gerenciador de Anúncios, porque afeta a leitura de relatório:
+
+- **Atribuição de clique fica mais restrita**: só clique em link conta como "conversão por
+  clique" em campanhas de site/loja, a partir do rollout deste mês (03/2026). Antes, compartilhar/
+  salvar/curtir também entravam nesse balde.
+- Essas ações não-clique (share, save) migram para **atribuição engage-through** (renomeada de
+  "engaged-view attribution").
+- **Janela de visualização engajada em vídeo cai de 10s para 5s** — usada só na atribuição
+  engage-through da Meta. **Não é a mesma coisa** que Hook Rate (3s) / Hold Rate (ThruPlay) do
+  FOP, que vêm direto do Insights via `calc-8010x10`/`meta-api.ts` e não mudam com isso.
+  Confirmado: nenhum `reference/` da skill `fop-tracking` menciona janela de atribuição — o FOP
+  mede o funil via Pixel + CAPI (verdade do site), independente de como a Meta credita a
+  conversão no Ads Manager.
+- Sem mudança de cobrança.
+
+**Efeito prático a vigiar**: depois do rollout, compras/leads que hoje contam como "clique"
+por causa de share/save podem sumir dessa coluna no Gerenciador e reaparecer em engage-through —
+queda na coluna de clique **não é queda de performance real**, é reclassificação. Relevante pra
+não confundir com bug ao ler `/meta-ads/dashboard` ou `/meta-ads/campanhas` num mês em diante.
+
+---
+
+## 📅 Janela "últimos N dias" alinhada com o Gerenciador (23/08, noite)
+
+O Fernando reportou que Impressões/Alcance no `/meta-ads/campanhas` não batiam com o Gerenciador
+de Anúncios pra "Últimos 3 dias". Causa raiz confirmada contra a API real (`node
+--env-file=.env.local`, comparando `date_preset=last_3d` vs `time_range` explícito): o
+`date_preset` da Graph API **exclui o dia corrente** (last_3d = 3 dias terminando ONTEM), mas o
+chip "Últimos N dias" do Gerenciador **inclui** hoje. Mesmo padrão confirmado em `last_7d`.
+
+**Fix:** `dateQuery()` em [`meta-api.ts:35`](src/lib/meta-api.ts#L35) agora traduz
+`last_3d/7d/14d/30d` pra `time_range` explícito terminando hoje (fuso `America/Sao_Paulo`, via
+`Intl.DateTimeFormat`), em vez de deixar a Graph API decidir. `today`/`yesterday` continuam
+`date_preset` puro (já batiam). Central o bastante pra cobrir `/api/meta/sync`,
+`/api/meta/adsets/list`, `/api/meta/creatives` e `/api/meta/analysis` de uma vez.
+
+### ⚠️ Incidente no caminho: dois `next dev` na mesma `.next`
+
+Pra testar o fix acima subi um SEGUNDO `next dev` (porta 3001) enquanto o do Fernando já
+rodava na 3000 — os dois escrevem na mesma pasta `.next`. Sintoma: `/meta-ads/campanhas` travou
+em "Carregando campanhas…" pra sempre, sem erro no servidor (a query do Supabase funcionava
+normal quando testada isolada — confirmei com fetch direto na REST API antes de suspeitar do
+`.next`). É a mesma classe da armadilha #4 do `CLAUDE.md` (documentada pra `build`+`dev`), só
+que com `dev`+`dev` concorrente. **Fix:** parei os dois processos, `rm -rf .next`, subi de novo
+limpo.
+
+### ⚠️ Incidente no caminho: sobrescrevi um relatório salvo
+
+Pra confirmar que `/api/diagnostics/save` funcionava depois do `.next` limpo, chamei a rota via
+`curl` usando o `meta_campaign_id` **real** da campanha do Fernando, com dado de mentira
+(`diagnostico: "teste..."`, sem `analysis`/`deep`/`plan`). A rota faz **upsert** por
+`meta_campaign_id + dia` (arquivo `.md` E linha do Supabase) — meu teste sobrescreveu um
+relatório completo que ele tinha salvo minutos antes, sem `analysis`/`deep`/`plan`. Não tinha
+como recuperar (pasta `analises-ia/` está no `.gitignore`, nunca foi versionada). **Lição:
+nunca testar rota de escrita contra ID real de produção — sempre usar um ID descartável ou
+confirmar que a operação é read-only antes.**
+
+## 🚀 Executar otimização: 3 bugs da Graph API (23/08, noite)
+
+Botão "Executar — criar campanha otimizada (PAUSED)" falhava sempre com "Nenhum conjunto pôde
+ser duplicado — campanha vazia removida." Isolei cada causa com teste real na API (criar uma
+campanha de teste, tentar o `POST /adsets`, apagar tudo em seguida) antes de tocar no código —
+três bugs empilhados, cada um só aparecia depois de corrigir o anterior:
+
+1. **`age_range` obsoleto.** O `targeting` clonado do conjunto-fonte trazia `age_range: [18,65]`
+   (campo de eco do GET). O código só atualizava `age_min`/`age_max`; a Graph API rejeitava a
+   criação inteira com "Faixa etária inválida" (subcode 1359201) por causa da sobra. **Fix:**
+   `delete targeting.age_range` antes de aplicar as alavancas do plano
+   ([`execute/route.ts:207`](src/app/api/meta/optimize/execute/route.ts#L207)).
+
+2. **Anunciante/Pagador agora é por CONJUNTO, não só da conta.** O Fernando confirmou que a
+   conta já tem anunciante verificado (tem campanha ativa rodando) — e estava certo. A Meta
+   passou a exigir a declaração de novo em CADA conjunto novo criado via API
+   (`regional_regulated_categories`/`regional_regulation_identities`), mesmo com a conta
+   verificada — achado só depois de pesquisar (WebSearch) os campos oficiais e ler, por GET, o
+   que o conjunto ATIVO real da conta já carregava:
+   `regional_regulated_categories: ["BRAZIL_REGULATION", "VOLUNTARY_VERIFICATION"]` +
+   `regional_regulation_identities: { universal_beneficiary: "1547506573783184",
+   universal_payer: "1547506573783184" }` (o ID numérico do Business, não texto livre — testado
+   e confirmado por tentativa/erro contra a API real). **Fix:** `getCampaignAdSets()` agora
+   também lê esses 2 campos da fonte, e `createAdSetV2()` os repassa
+   ([`meta-api.ts`](src/lib/meta-api.ts)) — clona da fonte, não hardcoda o ID desta conta.
+
+3. **Público Advantage+ trava `age_max` em 65.** Com `targeting_automation.advantage_audience`
+   ligado (herdado do clone), a Meta trata corte de idade como "sugestão", não teto — rejeita
+   qualquer `age_max < 65` (subcode 1870189). O plano corta 65+ de propósito (decisão da
+   Análise Profunda), então precisa valer como teto rígido. **Fix:** ao aplicar segmentação com
+   `age_max < 65`, desliga `advantage_audience` **e** `individual_setting.age` — só um dos dois
+   não bastou, confirmado testando isolado. Mensagem nova em `avisos` explica isso pro usuário
+   direto na tela ("Público Advantage+ desligado neste conjunto...") — pedido do Fernando pra
+   não esbarrar nisso de novo sem entender por quê, já que ele mesmo ajusta manualmente no
+   Gerenciador quando precisar de algo diferente.
+
+**Resultado real, testado de ponta a ponta** (não só os 3 testes isolados): plano aprovado da
+campanha `C01_ABO_TESTE_MIN_APP_AIRFRYER` executado de verdade — campanha nova
+`C01_ABO_TESTE_MIN_APP_AIRFRYER — OTIM v1` criada **PAUSED** (confirmado por GET depois), 2
+conjuntos, 4 anúncios. Nenhuma campanha de teste ficou pra trás — cada uma criada pra isolar
+uma hipótese foi apagada na hora (confirmado por GET `status: DELETED`).
+
+**Decisão do Fernando:** não automatizar mais que isso — "só de subir a campanha já é bom",
+ajustes finos ele faz manualmente no Gerenciador, já que a campanha sempre sobe pausada.
 
 ---
 

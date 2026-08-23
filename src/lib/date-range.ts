@@ -5,7 +5,12 @@
  * janela escolhida muda a leitura: Hoje/Ontem servem para pacing e anomalia;
  * 7 dias é a janela de trabalho; 14/30 dias são decisão de escalar/cortar.
  *
- * Presets viram `date_preset` da Graph API; "Personalizado" vira `time_range`.
+ * Os presets viram `range=` na query string; quem traduz pra Graph API é
+ * `dateQuery()` em `src/lib/meta-api.ts` — "Hoje"/"Ontem" continuam
+ * `date_preset` puro, mas "últimos N dias" vira `time_range` explícito
+ * incluindo o dia corrente (bate com o chip do Gerenciador; `date_preset`
+ * cru excluiria hoje — ver comentário de `ROLLING_DAYS` em `meta-api.ts`).
+ * "Personalizado" vira `time_range` com as datas escolhidas.
  */
 
 export type RangePresetId =

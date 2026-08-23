@@ -32,15 +32,50 @@ export interface DateParams {
   until?: string;
 }
 
+/**
+ * Quantos dias cada preset "últimos N dias" cobre. A Graph API define esses
+ * `date_preset` como uma janela fechada que EXCLUI o dia corrente — mas o
+ * chip "Últimos N dias" do Gerenciador de Anúncios INCLUI. Verificado em
+ * 23/08/2026: `date_preset=last_3d` bateu exatamente com `time_range`
+ * 20-22/08 (sem hoje, 23/08), enquanto o Gerenciador mostrava 21-23/08
+ * (com hoje). Por isso viram `time_range` explícito abaixo, não `date_preset`.
+ */
+const ROLLING_DAYS: Record<string, number> = {
+  last_3d: 3,
+  last_7d: 7,
+  last_14d: 14,
+  last_30d: 30,
+};
+
+/** YYYY-MM-DD de hoje no fuso da conta (contas atendidas são todas BR). */
+function todayInAccountTZ(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+
+/** Janela de `days` dias terminando hoje (inclusive), no fuso da conta. */
+function rollingRange(days: number): { since: string; until: string } {
+  const until = todayInAccountTZ();
+  const untilDate = new Date(`${until}T12:00:00-03:00`); // meio-dia evita virada por DST/fuso
+  untilDate.setDate(untilDate.getDate() - (days - 1));
+  const since = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(untilDate);
+  return { since, until };
+}
+
 /** Monta o parâmetro de data da Graph API (date_preset ou time_range). */
 function dateQuery(date: DateParams | string | undefined): string {
   // Compat: string simples é tratada como preset.
-  if (typeof date === 'string') return `date_preset=${date}`;
+  if (typeof date === 'string') return dateQuery({ preset: date });
   if (date?.since && date?.until) {
     const tr = JSON.stringify({ since: date.since, until: date.until });
     return `time_range=${encodeURIComponent(tr)}`;
   }
-  return `date_preset=${date?.preset || 'last_30d'}`;
+  const preset = date?.preset || 'last_30d';
+  const days = ROLLING_DAYS[preset];
+  if (days) {
+    const tr = JSON.stringify(rollingRange(days));
+    return `time_range=${encodeURIComponent(tr)}`;
+  }
+  return `date_preset=${preset}`;
 }
 
 /**
@@ -586,12 +621,27 @@ export interface SourceAdSet {
   promoted_object?: any;
   destination_type?: string;
   attribution_spec?: any;
+  regional_regulated_categories?: string[];
+  regional_regulation_identities?: any;
 }
 
-/** Lê os conjuntos de anúncios (com config completa) da campanha-fonte. */
+/**
+ * Lê os conjuntos de anúncios (com config completa) da campanha-fonte.
+ * Inclui `regional_regulated_categories`/`regional_regulation_identities` —
+ * a declaração de Anunciante e Pagador (Business Verification / DSA-like) que
+ * a Meta passou a exigir por CONJUNTO em contas "flagged" para o Brasil. Sem
+ * clonar esses dois campos, `POST /adsets` rejeita QUALQUER conjunto novo com
+ * "O anunciante está ausente" (subcode 3858634) — mesmo com o anunciante já
+ * verificado no Business Manager, porque a verificação é da conta, mas a
+ * declaração é por conjunto. Isolado com testes reais (criar/apagar conjunto
+ * de teste) em 23/08/2026: sem esses 2 campos falha sempre; clonando os
+ * valores exatos do conjunto-fonte (`universal_beneficiary`/`universal_payer`
+ * = ID numérico do Business, dentro de `regional_regulated_categories:
+ * ["BRAZIL_REGULATION", ...]`) funciona.
+ */
 export async function getCampaignAdSets(campaignId: string): Promise<SourceAdSet[]> {
   const fields =
-    'name,daily_budget,lifetime_budget,billing_event,optimization_goal,bid_strategy,bid_amount,targeting,promoted_object,destination_type,attribution_spec';
+    'name,daily_budget,lifetime_budget,billing_event,optimization_goal,bid_strategy,bid_amount,targeting,promoted_object,destination_type,attribution_spec,regional_regulated_categories,regional_regulation_identities';
   const data = await graphGet(`${campaignId}/adsets?fields=${fields}&limit=50`);
   return (data.data || []) as SourceAdSet[];
 }
@@ -626,6 +676,8 @@ export async function createAdSetV2(params: {
   targeting: any;
   promotedObject?: any;
   destinationType?: string;
+  regionalRegulatedCategories?: string[];
+  regionalRegulationIdentities?: any;
 }): Promise<string> {
   const body: Record<string, string> = {
     campaign_id: params.campaignId,
@@ -641,6 +693,15 @@ export async function createAdSetV2(params: {
   if (params.bidStrategy && params.bidAmount) body.bid_amount = params.bidAmount;
   if (params.promotedObject) body.promoted_object = JSON.stringify(params.promotedObject);
   if (params.destinationType) body.destination_type = params.destinationType;
+  // Anunciante/Pagador por conjunto — obrigatório em contas flagged pra Brasil
+  // (ver comentário de `getCampaignAdSets`). Sem isso a Meta rejeita com
+  // "O anunciante está ausente", mesmo com o Business já verificado.
+  if (params.regionalRegulatedCategories?.length) {
+    body.regional_regulated_categories = JSON.stringify(params.regionalRegulatedCategories);
+  }
+  if (params.regionalRegulationIdentities) {
+    body.regional_regulation_identities = JSON.stringify(params.regionalRegulationIdentities);
+  }
   const data = await graphPost(`${AD_ACCOUNT_ID}/adsets`, body);
   return data.id as string;
 }
