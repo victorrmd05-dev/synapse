@@ -84,6 +84,11 @@ function CampanhasInner() {
   const [isDeciding, setIsDeciding] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Erro específico do "Pedir diagnóstico desta campanha" — sem isso, uma falha
+  // (agente inativo, sem métricas, IA fora do ar) deixava o AIAnalyst preso em
+  // "Gerando diagnóstico..." pra sempre: o `erro` genérico virava um banner na
+  // página, mas o card do diagnóstico nunca recebia esse motivo.
+  const [diagnoseErro, setDiagnoseErro] = useState<string | null>(null);
 
   // Estados da Análise Profunda
   const [analysis, setAnalysis] = useState<CampaignAnalysis | null>(null);
@@ -197,6 +202,7 @@ function CampanhasInner() {
     setSaveState('idle');
     setSelectedAdsetId(null);
     setShowAllAds(false);
+    setDiagnoseErro(null);
   }, [selectedId]);
 
   // Troca de janela de data → persiste, re-sincroniza as métricas na Meta
@@ -291,6 +297,7 @@ function CampanhasInner() {
     if (!selectedId) return;
     setIsDiagnosing(true);
     setErro(null);
+    setDiagnoseErro(null);
     try {
       const res = await fetch('/api/meta/diagnose', {
         method: 'POST',
@@ -298,10 +305,15 @@ function CampanhasInner() {
         body: JSON.stringify({ meta_campaign_id: selectedId }),
       });
       const json = await res.json();
-      if (!json.success) setErro(json.error || 'Falha no diagnóstico');
+      if (!json.success) {
+        setErro(json.error || 'Falha no diagnóstico');
+        setDiagnoseErro(json.error || 'Falha no diagnóstico');
+      }
       await fetchDados();
     } catch (e: any) {
-      setErro(e?.message || 'Falha ao pedir diagnóstico');
+      const msg = e?.message || 'Falha ao pedir diagnóstico';
+      setErro(msg);
+      setDiagnoseErro(msg);
     } finally {
       setIsDiagnosing(false);
     }
@@ -542,7 +554,7 @@ function CampanhasInner() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <FunnelBars metrics={m} />
-            <AIAnalyst diagnostic={selectedDiagnostic} />
+            <AIAnalyst diagnostic={selectedDiagnostic} error={diagnoseErro} />
           </div>
 
           <DeepAnalysis 

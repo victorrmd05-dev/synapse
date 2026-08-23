@@ -9,8 +9,15 @@
 
 import OpenAI from 'openai';
 
+// Placeholder quando a chave não está configurada: o SDK da OpenAI lança
+// "Missing credentials" NO CONSTRUTOR se `apiKey` vier vazio/undefined — o que
+// derrubava (por import transitivo via generateWithProvider.ts) TODA rota que
+// usa o cérebro de agente, mesmo quando o agente nem chama a OpenAI (ex.:
+// modelo 'claude*' ou modelo do Zen). Com o placeholder, o construtor não
+// quebra o carregamento do módulo; se algo tentar chamar a OpenAI de verdade
+// sem chave, o erro vira um 401 normal, tratado pelo try/catch de chatComRetry.
 export const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPENAI_API_KEY || 'sk-not-configured',
 });
 
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
