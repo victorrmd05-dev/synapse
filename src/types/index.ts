@@ -132,6 +132,13 @@ export interface AdOverviewRow {
   imageUrl?: string;
   videoUrl?: string;
   creativeId?: string;
+  impressoes: number;
+  alcance: number;
+  frequencia: number;
+  cliques_link: number;
+  cpm: number;
+  landing_page_views: number;
+  valor_conversao: number;
   spend: number;
   ctr: number;
   cpc: number;
@@ -139,6 +146,10 @@ export interface AdOverviewRow {
   checkouts_iniciados: number;
   roas: number;
   cpa: number;
+  /** Reproduções via ThruPlay (15s ou completo) — usado no Hook Rate. 0 em anúncio de imagem estática. */
+  video_hook_plays: number;
+  /** Reproduções de 75% do vídeo — usado no Hold Rate. 0 em anúncio de imagem estática. */
+  video_hold_plays: number;
 }
 
 export interface DeepLeak {

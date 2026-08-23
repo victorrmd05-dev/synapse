@@ -129,6 +129,17 @@ function extractAction(actions: MetaAction[] | undefined, candidates: string[]):
 }
 
 /**
+ * Soma todos os valores de um campo de vídeo (`video_thruplay_watched_actions`,
+ * `video_p75_watched_actions`, ...) — são campos de propósito único (só trazem
+ * o resultado daquele corte específico), então não precisa filtrar por
+ * action_type como o `extractAction` genérico faz para `actions`/`action_values`.
+ */
+function sumActionValues(actions: MetaAction[] | undefined): number {
+  if (!actions || !Array.isArray(actions)) return 0;
+  return actions.reduce((sum, a) => sum + (parseFloat(a.value) || 0), 0);
+}
+
+/**
  * Busca insights reais (level=campaign) da conta inteira em uma chamada.
  * Campanhas sem entrega no período simplesmente não aparecem no retorno.
  * date_preset 'maximum' = histórico completo (snapshot de validação).
@@ -828,10 +839,26 @@ export async function fetchAdsOverview(
     `https://graph.facebook.com/v21.0/${campaignId}/ads?fields=name,status,effective_status,adset_id,adset{name},creative.thumbnail_width(512).thumbnail_height(512){id,title,body,image_url,thumbnail_url,image_hash,asset_feed_spec,object_story_spec}` +
     `&access_token=${META_ACCESS_TOKEN}&limit=50`;
 
+  // video_thruplay_watched_actions/video_p75_watched_actions só entram aqui (nível
+  // anúncio), não em ANALYSIS_FIELDS (compartilhado com conjunto/posicionamento/idade)
+  // — Hook Rate/Hold Rate só fazem sentido por criativo. Confirmado com a Graph API
+  // real em 23/08/2026 que `video_3_sec_watched_actions` NÃO existe (erro 400);
+  // o nome válido para "ganchos nos primeiros segundos" é `video_thruplay_watched_actions`.
   const [adsResp, insights] = await Promise.all([
     fetch(adsUrl, { cache: 'no-store' }).then((r) => r.json()),
-    fetchInsightRows(campaignId, `level=ad&${dateQuery(date)}&fields=ad_id,ad_name,${ANALYSIS_FIELDS}&limit=300`),
+    fetchInsightRows(
+      campaignId,
+      `level=ad&${dateQuery(date)}&fields=ad_id,ad_name,${ANALYSIS_FIELDS},video_thruplay_watched_actions,video_p75_watched_actions&limit=300`
+    ),
   ]);
+
+  const videoById = new Map<string, { hook: number; hold: number }>();
+  for (const r of insights) {
+    videoById.set(r.ad_id, {
+      hook: sumActionValues(r.video_thruplay_watched_actions),
+      hold: sumActionValues(r.video_p75_watched_actions),
+    });
+  }
 
   if (adsResp.error) throw new Error(adsResp.error.message);
 
@@ -883,6 +910,7 @@ export async function fetchAdsOverview(
     const videoUrl = afs?.videos?.[0]?.url || linkData.video_id || '';
 
     const m = metricById.get(ad.id);
+    const v = videoById.get(ad.id);
 
     return {
       id: ad.id as string,
@@ -896,6 +924,13 @@ export async function fetchAdsOverview(
       imageUrl,
       videoUrl,
       creativeId: c.id,
+      impressoes: m?.impressoes ?? 0,
+      alcance: m?.alcance ?? 0,
+      frequencia: m?.frequencia ?? 0,
+      cliques_link: m?.cliques_link ?? 0,
+      cpm: m?.cpm ?? 0,
+      landing_page_views: m?.lp_views ?? 0,
+      valor_conversao: m?.faturamento ?? 0,
       spend: m?.spend ?? 0,
       ctr: m?.ctr ?? 0,
       cpc: m?.cpc ?? 0,
@@ -903,6 +938,8 @@ export async function fetchAdsOverview(
       checkouts_iniciados: m?.checkouts ?? 0,
       roas: m?.roas ?? 0,
       cpa: m?.cpa ?? 0,
+      video_hook_plays: v?.hook ?? 0,
+      video_hold_plays: v?.hold ?? 0,
     };
   });
 }
