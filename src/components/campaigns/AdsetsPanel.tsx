@@ -237,6 +237,7 @@ export function AdsetsPanel({
                   <th className="px-2 py-2 font-medium text-right">Connect Rate</th>
                   <th className="px-2 py-2 font-medium text-right">Conversão LP</th>
                   <th className="px-2 py-2 font-medium text-right">Conversão Checkout</th>
+                  <th className="px-2 py-2 font-medium text-right">Conv. Global</th>
                   <th className="px-2 py-2 font-medium text-right">Lucro R$</th>
                   <th className="px-2 py-2 font-medium text-right">Lucro %</th>
                   <th className="px-4 py-2 font-medium text-right">Saúde</th>
@@ -248,7 +249,7 @@ export function AdsetsPanel({
                   const state = actionState[r.id] || 'idle';
                   const ativo = r.effective_status === 'ACTIVE';
                   const selecionado = r.id === selectedAdsetId;
-                  const { connect_rate, conversao_lp, conversao_checkout } = calcularTaxasFunil({
+                  const { connect_rate, conversao_lp, conversao_checkout, conversao_global } = calcularTaxasFunil({
                     cliques_link: r.cliques_link,
                     landing_page_views: r.landing_page_views,
                     checkouts_iniciados: r.checkouts_iniciados,
@@ -294,6 +295,9 @@ export function AdsetsPanel({
                       </td>
                       <td className={`px-2 py-2 text-right font-bold ${r.compras > 0 && r.checkouts_iniciados > 0 ? taxaColor(conversao_checkout, 0.1) : 'text-[#8B8BA0]'}`}>
                         {fmtPct(conversao_checkout, r.compras > 0 && r.checkouts_iniciados > 0)}
+                      </td>
+                      <td className={`px-2 py-2 text-right font-bold ${r.landing_page_views > 0 && r.compras > 0 ? taxaColor(conversao_global, 0.01) : 'text-[#8B8BA0]'}`}>
+                        {fmtPct(conversao_global, r.landing_page_views > 0 && r.compras > 0)}
                       </td>
                       <td className={`px-2 py-2 text-right font-bold ${lucroReais >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
                         {brl(lucroReais)}

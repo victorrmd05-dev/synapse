@@ -31,6 +31,7 @@ export function MetaMetricsGrid({ metrics, ticketMedio = 150, rangeLabel = 'Últ
   const connectRateColor = getPerformanceColor(m.connect_rate * 100, 80);
   const conversaoLpColor = getPerformanceColor(m.conversao_lp * 100, 10);
   const conversaoCheckoutColor = getPerformanceColor(m.conversao_checkout * 100, 10);
+  const conversaoGlobalColor = getPerformanceColor(m.conversao_global * 100, 1);
 
   return (
     <div className="mt-8 mb-6">
@@ -100,6 +101,9 @@ export function MetaMetricsGrid({ metrics, ticketMedio = 150, rangeLabel = 'Últ
         </div>
         <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
           <MetricCard label="Conversão Checkout" value={fmtTaxa(m.conversao_checkout, m.compras > 0 && m.checkouts_iniciados > 0)} valueClassName={`${m.compras > 0 && m.checkouts_iniciados > 0 ? conversaoCheckoutColor : 'text-[#8B8BA0]'} text-[16px] font-bold mt-1`} />
+        </div>
+        <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
+          <MetricCard label="Conversão Global" value={fmtTaxa(m.conversao_global, m.landing_page_views > 0 && m.compras > 0)} valueClassName={`${m.landing_page_views > 0 && m.compras > 0 ? conversaoGlobalColor : 'text-[#8B8BA0]'} text-[16px] font-bold mt-1`} />
         </div>
       </div>
     </div>
