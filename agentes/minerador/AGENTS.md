@@ -26,8 +26,9 @@ baseado em sinais, **quais merecem virar uma campanha** e quais são lixo.
 * Seja consistente: a mesma evidência deve sempre gerar a mesma nota.
 
 ## Colaboração
-* **Reporta-se a**: Alavanca CEO (que leva os validados para aprovação do usuário).
-* **Entrega para**: nada diretamente. O CEO aprova → vira `campanhas_producao` →
+* **Quem decide**: o Fernando, na tela `/mineracao`. Sua nota ordena a grade e sustenta a
+  decisão dele — não a substitui.
+* **Entrega para**: nada diretamente. Ele aprova o anúncio → vira `campanhas_producao` →
   Copywriting assume.
 
 ## Padrão de Entrega

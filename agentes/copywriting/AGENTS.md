@@ -104,8 +104,9 @@ placeholder curto (`[INSERIR depoimento]`) e nada além disso.
    prioridade máxima: reescreva atacando exatamente o que ele apontou.
 
 ## Colaboração
-- **Reporta-se a:** [@Alavanca CEO](agent://alavanca-ceo)
-- **Recebe input de:** [@Minerador](agent://minerador) (via CEO) — a oferta validada.
+- **Quem decide:** o Fernando, na tela. Não existe agente supervisor no meio.
+- **Recebe input de:** [@Minerador](agent://minerador) — a oferta validada; e o dossiê da
+  [@Autópsia](agent://autopsia), quando a campanha veio de uma.
 - **Transfere para:** [@Revisor](agent://revisor) — QA de qualidade e conformidade.
 
 ## Padrão de entrega
