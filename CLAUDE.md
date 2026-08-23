@@ -61,6 +61,43 @@ Não confundir com os repos de **agentes** (`victorrmd05-dev/agents`,
 
 ---
 
+## ⛏️ MINERAÇÃO — quem faz é o CLAUDE, não a rota
+
+**Decidido pelo Fernando em 03/08/2026. Não voltar atrás sem ele mandar.**
+
+Minerar = **eu** chamo a ScrapeCreators direto (`node --env-file=.env.local`), leio os
+anúncios, **eu mesmo avalio** e escrevo em `ads_minerados` com `score_escala`,
+`categoria_ia` e `notas_ia` preenchidos por mim.
+
+**NÃO usar `/api/mineracao/run` para isto.** Ela existe e funciona, mas encadeia uma
+avaliação por IA que hoje é caminho morto: a Anthropic está **sem crédito** (medido:
+`HTTP 400 · credit balance is too low`) e o Zen respondeu **`Not Found`**. Cada anúncio
+gasta uma chamada condenada antes de cair no fallback. É lento e não julga melhor que eu.
+
+> A frase do Fernando: *"se fosse pra usar a API não tava pedindo pra você"*. Ele paga a
+> mim para ser a inteligência — enfileirar uma IA quebrada dentro do app é gastar duas vezes.
+
+**Ao minerar, sempre:**
+1. Endpoint `GET https://api.scrapecreators.com/v1/facebook/adLibrary/search/ads`
+   com `query`, `country=BR`, `status=ACTIVE`, `trim=false` e header `x-api-key`.
+2. **Salvar a miniatura no Storage** (`minerados/<id>.jpg` → `image_storage_path`). A URL do
+   CDN do FB expira em ~5 dias; sem isso a thumb morre e não tem recuperação.
+3. **Gravar a keyword em `mineracao_keywords`** — é a memória que evita repetir termo
+   esgotado. A régua de qualidade de um termo é quantos viraram FAVORITO, não quantos entraram.
+4. Entregar **6 por vez**, para ele favoritar e o veio seguir a partir dos favoritos.
+
+📖 **O glossário de busca e a régua vivem na skill `mineracao-ofertas`** (invocar antes de
+minerar). Lá estão os termos já testados **com taxa de acerto medida**, o padrão do que o
+Fernando aprova e corta, e a ordem de atualizar a skill depois de cada rodada.
+
+⚠️ **A régua não é longevidade, é modelabilidade.** Erro medido em 03/08: os dois anúncios
+de maior nota que dei (95 e 94) foram **os dois que ele rejeitou** — empresa grande e nicho
+commodity. Anúncio velho de empresa com time prova que *eles* sabem operar, não que *nós*
+conseguimos copiar. Pontue nesta ordem: infoprodutor solo → preço explícito → destino é
+checkout → entregável cabe num PDF → nicho específico → **só então** dias no ar.
+
+---
+
 ## ⚠️ Armadilhas verificadas (o código manda, não a intenção)
 
 1. **O pacote ainda se chama `metascale-app`** (`package.json`) — herança do monorepo anterior.
@@ -106,6 +143,23 @@ diferentes. Importar a errada quebra em silêncio.
 ⚠️ **Editar `AGENTS.md`/`SKILL.md` não faz NADA até rodar o sync** — a rota lê o markdown da
 tabela, não do disco. O sintoma é idêntico ao de `max_tokens` baixo.
 
+**Os 6 arquivos que o sync lê** (`agentes/<slug>/`): `SOUL.md` → `AGENTS.md` → `TOOLS.md` →
+`SKILL.md` → `TEMPLATE.md`, concatenados nessa ordem pelo `buildSystemPrompt`. O
+`HEARTBEAT.md` ainda é sincronizado mas **não entra no prompt** desde 28/07.
+
+🚨 **JULGAMENTO NÃO SE HARDCODA NA ROTA.** A rota define o **contrato de saída** (o JSON que
+ela sabe parsear); os **critérios** moram no markdown. Furar isso tem um efeito colateral pior
+que a regra: em 03/08 descobrimos que a rubrica inteira do Revisor vivia na
+`/api/revisor/review`, e o `SKILL.md` dele não tinha rubrica nenhuma — **editar o cérebro do
+agente não mudava o julgamento em nada, e ninguém percebia.**
+
+⚠️ **Agente aqui é uma chamada de API única — sem MCP, sem banco, sem ferramenta.** Ele recebe
+texto e devolve texto; quem grava é a rota ("cérebro vs mãos"). Instrução mandando o agente
+"atualizar a tabela" ou "usar seu MCP" é lixo herdado e faz o modelo alucinar uma ação que não
+aconteceu. Mesma coisa para **"@Alavanca CEO"**: esse agente **nunca existiu** — eram 13
+referências espalhadas, algumas mandando "aguarde o gatilho do CEO". Limpas em 03/08. **Quem
+decide é o Fernando, na tela.**
+
 ⚠️ **`max_tokens` mora em `agentes/<agente>/_agente.json`, NUNCA em SQL** — o sync grava o valor
 do arquivo por cima do banco.
 
@@ -137,6 +191,9 @@ Padrão de rota de agente — **nunca hardcode prompt no código**:
 const config = await getAgentConfig('copywriting');   // Sistema A
 const systemPrompt = buildSystemPrompt(config);       // SOUL + AGENTS + TOOLS + SKILL
 ```
+
+No `user` prompt vai **o material a processar e o formato de resposta** — nunca a régua de
+julgamento. Ela é do markdown.
 
 ---
 
@@ -182,7 +239,10 @@ Só quando estiver **testado e funcionando** (não só escrito):
 | Procurando | Vá para |
 |---|---|
 | Como instalar e rodar do zero | [`README.md`](README.md) |
-| O que já foi feito, o que quebrou e por quê | [`NOTES.md`](NOTES.md) |
+| **O que está aberto agora, e o que ainda morde** | [`NOTES.md`](NOTES.md) |
+| Módulo fechado, bug antigo, custo medido (jun–jul, até 02/08) | [`docs/historico/NOTES-ate-2026-08-02.md`](docs/historico/NOTES-ate-2026-08-02.md) |
+| Módulo fechado mais recente (a partir de 03/08) | [`documentos/NOTES_ARQUIVO.md`](documentos/NOTES_ARQUIVO.md) |
+| Relatório/planilha exportado do Gerenciador de Anúncios (Meta) | pasta `relatorios/` (fora do git — ver `.gitignore`) |
 | Specs e planos de implementação | [`docs/superpowers/`](docs/superpowers/) |
 | Cérebro dos agentes | [`agentes/`](agentes/) |
 | Todas as variáveis de ambiente, comentadas | [`.env.local.example`](.env.local.example) |

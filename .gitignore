@@ -47,6 +47,16 @@ yarn-error.log*
 analises-ia/*
 !analises-ia/README.md
 
+# dossiês de autópsia salvos em disco (análise de concorrente + transcrições
+# de anúncio) — mesma categoria de analises-ia/, e este repo é PÚBLICO
+dossies/*
+!dossies/README.md
+
+# área de troca temporária: o Fernando joga arquivo aqui para o Claude ler.
+# Descartável por natureza e de conteúdo imprevisível — ignorada INTEIRA,
+# sem exceção de README, porque o repo é PÚBLICO.
+sandbox/
+
 # vercel
 .vercel
 
@@ -74,6 +84,13 @@ lps/
 # prints do Gerenciador de Eventos (Meta) — só inspeção local (podem ter dados da conta)
 prints_gerenciador/*
 !prints_gerenciador/LEIA-ME.md
+
+# relatórios/planilhas exportados do Gerenciador de Anúncios (Meta) — dado real
+# de conta de anúncios, mesma categoria de prints_gerenciador/, repo é PÚBLICO
+# (chamava-se documentos/ até 21/08/2026 — renomeada porque documentos/ agora
+# guarda o NOTES_ARQUIVO.md, que É rastreado, sem entrada aqui)
+relatorios/*
+!relatorios/LEIA-ME.md
 
 # Scratch do subagent-driven-development (ledger, briefs, review packages)
 .superpowers/
