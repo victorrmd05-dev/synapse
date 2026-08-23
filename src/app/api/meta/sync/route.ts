@@ -6,6 +6,7 @@ import {
   type DateParams,
 } from '@/lib/meta-api';
 import { supabaseServer } from '@/lib/supabase-server';
+import { calcularTaxasFunil } from '@/lib/calc-8010x10';
 
 // Sempre no servidor, sem cache (dados de anúncios são voláteis).
 export const dynamic = 'force-dynamic';
@@ -97,10 +98,12 @@ async function handle(req: NextRequest) {
 
       // Métricas derivadas (só se houve entrega)
       if (m) {
-        const connect_rate = Math.min(safeDiv(m.landing_page_views, m.cliques_link), 1);
-        const conversao_lp = safeDiv(m.checkouts_iniciados, m.landing_page_views);
-        const conversao_checkout = safeDiv(m.compras, m.checkouts_iniciados);
-        const conversao_global = safeDiv(m.compras, m.cliques_link);
+        const { connect_rate, conversao_lp, conversao_checkout, conversao_global } = calcularTaxasFunil({
+          cliques_link: m.cliques_link,
+          landing_page_views: m.landing_page_views,
+          checkouts_iniciados: m.checkouts_iniciados,
+          compras: m.compras,
+        });
         const cpa = safeDiv(m.valor_gasto, m.compras);
         const escala_status = calcEscalaStatus(
           m.roas,

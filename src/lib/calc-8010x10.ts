@@ -1,5 +1,41 @@
 import { EscalaStatus } from '@/types';
 
+/**
+ * Taxas do funil 80x10x10 — fonte única usada por MetaMetricsGrid, AdsetsPanel,
+ * AdCreatives e pela sincronização (sync/route.ts). Antes desta função, cada um desses
+ * 4 lugares recalculava por conta própria, e "Conversão Global" tinha 2 fórmulas
+ * diferentes rodando ao mesmo tempo em produção (Compras/Cliques vs Compras/Impressões).
+ * Compras/LP Views é a definição oficial: confirmada célula a célula contra a planilha
+ * "PRINCÍPIO 80x10x10 V5.xlsx" (aba Simulação 1/2, J2 = VENDAS/VISITAS) em 23/08/2026.
+ */
+export function calcularTaxasFunil(input: {
+  cliques_link: number;
+  landing_page_views: number;
+  checkouts_iniciados: number;
+  compras: number;
+}) {
+  const { cliques_link, landing_page_views, checkouts_iniciados, compras } = input;
+  return {
+    connect_rate: cliques_link > 0 ? Math.min(landing_page_views / cliques_link, 1) : 0,
+    conversao_lp: landing_page_views > 0 ? checkouts_iniciados / landing_page_views : 0,
+    conversao_checkout: checkouts_iniciados > 0 ? compras / checkouts_iniciados : 0,
+    conversao_global: landing_page_views > 0 ? compras / landing_page_views : 0,
+  };
+}
+
+/**
+ * Lucro em R$ e em % sobre o valor investido. Validado célula a célula contra a planilha
+ * oficial: LUCRO = FATURADO-INVESTIDO, LUCRO% = LUCRO/INVESTIDO. O caso de conversão zero
+ * (margemPct = -100%) NÃO é um `if` especial — é o que a fórmula linear já dá sozinha
+ * quando valor_conversao é 0 (prova real: aba "Simulação 2" da planilha).
+ * `margemPct: null` sinaliza "sem gasto, sem % calculável" — o chamador decide exibir '-'.
+ */
+export function calcularLucro(valorConversao: number, valorGasto: number) {
+  const lucroReais = valorConversao - valorGasto;
+  if (valorGasto <= 0) return { lucroReais, margemPct: null as number | null };
+  return { lucroReais, margemPct: (lucroReais / valorGasto) * 100 };
+}
+
 export function calculateMetrics(metrics: {
   cliques_link: number;
   landing_page_views: number;

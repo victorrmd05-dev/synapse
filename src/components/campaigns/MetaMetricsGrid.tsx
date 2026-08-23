@@ -1,7 +1,13 @@
 import React from 'react';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { getPerformanceColor } from '@/lib/colors';
+import { calcularLucro } from '@/lib/calc-8010x10';
 import { CampaignMetrics } from '@/types';
+
+/** '-' quando o denominador não permite calcular a taxa (evita "0,0%" enganoso). */
+function fmtTaxa(fracao: number, temDado: boolean): string {
+  return temDado ? `${(fracao * 100).toFixed(1)}%` : '-';
+}
 
 interface MetaMetricsGridProps {
   metrics: CampaignMetrics;
@@ -18,8 +24,13 @@ export function MetaMetricsGrid({ metrics, ticketMedio = 150, rangeLabel = 'Últ
   const cpaColor = getPerformanceColor(m.cpa, cpaTarget, true);
   const roasColor = getPerformanceColor(m.roas, 2.0);
 
-  const lucroEstimado = (m.valor_conversao * 0.40) - m.valor_gasto; // Mock margem_produto = 0.4
-  const margemLucro = m.valor_conversao > 0 ? (lucroEstimado / m.valor_conversao) * 100 : 0;
+  // Lucro real (sem mock de margem de produto) — validado contra a planilha oficial
+  // "PRINCÍPIO 80x10x10 V5.xlsx": Lucro R$ = Valor Conversão - Valor Gasto,
+  // Lucro % = Lucro R$ / Valor Gasto (o -100% de conversão zero sai sozinho da fórmula).
+  const { lucroReais, margemPct } = calcularLucro(m.valor_conversao, m.valor_gasto);
+  const connectRateColor = getPerformanceColor(m.connect_rate * 100, 80);
+  const conversaoLpColor = getPerformanceColor(m.conversao_lp * 100, 10);
+  const conversaoCheckoutColor = getPerformanceColor(m.conversao_checkout * 100, 10);
 
   return (
     <div className="mt-8 mb-6">
@@ -74,10 +85,21 @@ export function MetaMetricsGrid({ metrics, ticketMedio = 150, rangeLabel = 'Últ
           <MetricCard label="CPA" value={`R$ ${m.cpa.toFixed(2)}`} valueClassName={`${cpaColor} text-[16px] font-bold mt-1`} />
         </div>
         <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
-          <MetricCard label="Lucro Estimado" value={`R$ ${lucroEstimado.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`} valueClassName={lucroEstimado > 0 ? 'text-[#22C55E] text-[16px] font-bold mt-1' : 'text-red-500 text-[16px] font-bold mt-1'} />
+          <MetricCard label="Lucro R$" value={`R$ ${lucroReais.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`} valueClassName={`${lucroReais >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'} text-[16px] font-bold mt-1`} />
         </div>
         <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
-          <MetricCard label="Margem Lucro" value={`${margemLucro.toFixed(1)}%`} valueClassName="text-[#22C55E] text-[16px] font-bold mt-1" />
+          <MetricCard label="Lucro %" value={margemPct === null ? '-' : `${margemPct.toFixed(1)}%`} valueClassName={`${margemPct === null ? 'text-[#8B8BA0]' : margemPct >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'} text-[16px] font-bold mt-1`} />
+        </div>
+
+        {/* Row 3 — funil (Connect Rate / Conversão LP / Conversão Checkout) */}
+        <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
+          <MetricCard label="Connect Rate" value={fmtTaxa(m.connect_rate, m.cliques_link > 0)} valueClassName={`${m.cliques_link > 0 ? connectRateColor : 'text-[#8B8BA0]'} text-[16px] font-bold mt-1`} />
+        </div>
+        <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
+          <MetricCard label="Conversão LP" value={fmtTaxa(m.conversao_lp, m.landing_page_views > 0)} valueClassName={`${m.landing_page_views > 0 ? conversaoLpColor : 'text-[#8B8BA0]'} text-[16px] font-bold mt-1`} />
+        </div>
+        <div className="bg-[#111116] border border-[#2A2A38] rounded-md p-3">
+          <MetricCard label="Conversão Checkout" value={fmtTaxa(m.conversao_checkout, m.compras > 0 && m.checkouts_iniciados > 0)} valueClassName={`${m.compras > 0 && m.checkouts_iniciados > 0 ? conversaoCheckoutColor : 'text-[#8B8BA0]'} text-[16px] font-bold mt-1`} />
         </div>
       </div>
     </div>
