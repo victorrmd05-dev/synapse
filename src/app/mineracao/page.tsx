@@ -162,30 +162,10 @@ export default function MineracaoPage() {
     setSelectedAd(null);
     setIsApproving(false);
 
-    // 3. GATILHO: dispara o agente Copywriter para esta campanha. Roda em
-    //    background (pesquisa Tavily + IA leva ~30-60s); a copy aparece sozinha
-    //    na Fila de Produção (/copywriting) via Realtime. O toast dá o feedback.
-    setCopyGenMsg('✨ Anúncio aprovado! O Copywriter está pesquisando e gerando a copy — ela aparecerá na Fila de Produção em ~30-60s.');
-    fetch('/api/copywriting/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ campanha_id: novaCampanha.id }),
-    })
-      .then(async (r) => {
-        if (r.ok) {
-          setCopyGenMsg('✅ Copy gerada! Abra a página Copywriting para ler e enviar ao Revisor.');
-        } else {
-          const e = await r.json().catch(() => ({}));
-          setCopyGenMsg('❌ Falha ao gerar copy: ' + (e.detalhe || e.error || `HTTP ${r.status}`));
-        }
-      })
-      .catch((err) => {
-        console.error('[copywriting trigger]', err);
-        setCopyGenMsg('❌ Erro de rede ao acionar o Copywriter. Confira se o servidor está rodando.');
-      })
-      .finally(() => {
-        setTimeout(() => setCopyGenMsg(null), 12000);
-      });
+    // 3. A copy não é mais gerada pelo app: ela é escrita no Claude Code e
+    //    aparece sozinha na Fila de Produção (/copywriting) via Realtime.
+    setCopyGenMsg('✅ Anúncio aprovado! A campanha entrou na Produção — escreva a copy no Claude Code.');
+    setTimeout(() => setCopyGenMsg(null), 8000);
   }
 
   // Autopsiar = analisar o ANUNCIANTE inteiro (todos os criativos dele), não

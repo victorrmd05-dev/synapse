@@ -164,7 +164,7 @@ export default function TrackingPage() {
 
   const temPixel = pixels.some((p) => p.ativo && p.tem_token);
   // O pixel que a instalação de fato usa: o marcado como padrão, senão o
-  // primeiro ativo com token — mesma escolha que /api/tracking/generate faz.
+  // primeiro ativo com token — mesma escolha que a rota de instalação faz.
   const pixelPadrao =
     pixels.find((p) => p.padrao && p.ativo) ??
     pixels.find((p) => p.ativo && p.tem_token) ??
@@ -297,7 +297,7 @@ export default function TrackingPage() {
                           </div>
                         ) : (
                           <p className="text-xs text-secondary">
-                            Clique em <b>Instalar FOP</b> para o agente diagnosticar o funil e injetar o tracking nesta página.
+                            Clique em <b>Instalar FOP</b> para injetar o tracking nesta página (funil B — LP sem popup — por padrão).
                           </p>
                         )}
                       </div>

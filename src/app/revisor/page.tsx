@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Save, LayoutDashboard, FileText, Sparkles, Loader2, Image as ImageIcon, Video } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, AlertTriangle, Save, LayoutDashboard, FileText, Sparkles, Image as ImageIcon, Video } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import TipTapEditor from '../../components/TipTapEditor';
 
@@ -27,9 +27,6 @@ export default function RevisorPage() {
   const [editedTextLegendas, setEditedTextLegendas] = useState('');
   const [activeTab, setActiveTab] = useState<'pagina' | 'legendas' | 'imagens' | 'videos'>('pagina');
   const [feedbackRejeicao, setFeedbackRejeicao] = useState('');
-
-  // Guarda os ids cuja revisão pela IA já foi disparada, pra não chamar 2x.
-  const revisaoDisparada = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     fetchFila();
@@ -97,34 +94,8 @@ export default function RevisorPage() {
         }
         return mapped.length > 0 ? mapped[0] : null;
       });
-
-      // Dispara a IA revisora para itens que ainda não foram analisados.
-      for (const item of mapped) {
-        if (item.status === 'aguardando_revisao_ia' && !revisaoDisparada.current.has(item.id)) {
-          revisaoDisparada.current.add(item.id);
-          dispararRevisaoIA(item.id);
-        }
-      }
-    }
-  }
-
-  async function dispararRevisaoIA(copyId: string) {
-    try {
-      const res = await fetch('/api/revisor/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ copy_id: copyId }),
-      });
-      if (!res.ok) {
-        // Libera para nova tentativa em caso de falha transitória.
-        revisaoDisparada.current.delete(copyId);
-        const erro = await res.json().catch(() => ({}));
-        console.error('Falha na revisão da IA:', erro);
-      }
-      // O resultado chega via Realtime (status -> revisado_ia) e refaz a fila.
-    } catch (err) {
-      revisaoDisparada.current.delete(copyId);
-      console.error('Erro ao chamar a IA revisora:', err);
+      // A revisão por IA saiu do app: o parecer (revisao_ia_*) só aparece se
+      // for gravado de fora, pelo Claude Code.
     }
   }
 
@@ -177,12 +148,13 @@ export default function RevisorPage() {
   async function rejeitarCopy() {
     if (!activeItem) return;
     if (!feedbackRejeicao.trim()) {
-      alert('Descreva o que precisa ser ajustado para o Copywriter regerar a copy.');
+      alert('Descreva o que precisa ser ajustado na copy.');
       return;
     }
     setIsProcessing(true);
 
-    // 1. Marca a versão atual como rejeitada (mantém histórico).
+    // Marca a versão atual como rejeitada (mantém histórico). A nova versão é
+    // escrita no Claude Code, que lê o feedback em notas_revisao.
     const { error } = await supabase
       .from('workflow_copywriting')
       .update({
@@ -197,26 +169,6 @@ export default function RevisorPage() {
       alert('Erro ao rejeitar a copy.');
       setIsProcessing(false);
       return;
-    }
-
-    // 2. Devolve para o Copywriter regerar com o feedback como contexto.
-    try {
-      const res = await fetch('/api/copywriting/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          campanha_id: activeItem.campanha_id,
-          notas_revisao: feedbackRejeicao,
-        }),
-      });
-      if (!res.ok) {
-        const erro = await res.json().catch(() => ({}));
-        console.error('Falha ao regenerar copy:', erro);
-        alert('Copy rejeitada, mas falhou ao acionar o Copywriter. Detalhe: ' + (erro.detalhe || erro.error || 'desconhecido'));
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Copy rejeitada, mas falhou ao acionar o Copywriter.');
     }
 
     setFila((prev) => prev.filter((p) => p.id !== activeItem.id));
@@ -243,7 +195,6 @@ export default function RevisorPage() {
     setIsProcessing(false);
   }
 
-  const analisandoIA = activeItem?.status === 'aguardando_revisao_ia';
   const score = activeItem?.revisao_ia_score ?? null;
   const scoreColor = score === null
     ? 'text-secondary'
@@ -280,8 +231,8 @@ export default function RevisorPage() {
               >
                 <div className="flex justify-between items-start mb-2">
                   {item.status === 'aguardando_revisao_ia' ? (
-                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded flex items-center gap-1">
-                      <Loader2 size={10} className="animate-spin" /> IA analisando
+                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">
+                      Aguardando revisão
                     </span>
                   ) : (
                     <span className="text-[10px] font-bold text-status-yellow uppercase tracking-wider bg-status-yellow/10 px-2 py-0.5 rounded">
@@ -420,18 +371,11 @@ export default function RevisorPage() {
                     )}
                   </div>
 
-                  {analisandoIA ? (
-                    <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg flex items-center gap-3 text-sm text-secondary">
-                      <Loader2 size={16} className="animate-spin text-primary" />
-                      A IA revisora está analisando a copy…
-                    </div>
-                  ) : (
-                    <div className="p-3 bg-[#0F0F13] border border-surface-elevated rounded-lg max-h-[280px] overflow-y-auto custom-scrollbar">
-                      <p className="text-xs text-text-primary leading-relaxed whitespace-pre-wrap">
-                        {activeItem.revisao_ia_parecer || 'Sem parecer disponível.'}
-                      </p>
-                    </div>
-                  )}
+                  <div className="p-3 bg-[#0F0F13] border border-surface-elevated rounded-lg max-h-[280px] overflow-y-auto custom-scrollbar">
+                    <p className="text-xs text-text-primary leading-relaxed whitespace-pre-wrap">
+                      {activeItem.revisao_ia_parecer || 'Sem parecer disponível.'}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Rejeição com feedback */}
@@ -440,7 +384,7 @@ export default function RevisorPage() {
                   <textarea
                     value={feedbackRejeicao}
                     onChange={(e) => setFeedbackRejeicao(e.target.value)}
-                    placeholder="O que o Copywriter deve ajustar? (esse feedback volta pra ele regerar a copy)"
+                    placeholder="O que precisa ser ajustado? (fica salvo em notas_revisao para a próxima versão)"
                     className="w-full h-28 p-3 text-xs bg-[#0F0F13] border border-surface-elevated rounded-lg text-text-primary placeholder-secondary focus:outline-none focus:border-status-red/50 resize-none custom-scrollbar"
                   />
                   <button
@@ -448,7 +392,7 @@ export default function RevisorPage() {
                     disabled={isProcessing}
                     className="mt-2 w-full flex items-center justify-center gap-2 px-4 py-2 bg-status-red/10 hover:bg-status-red/20 text-status-red border border-status-red/20 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                   >
-                    <XCircle size={16} /> Rejeitar e Devolver ao Copywriter
+                    <XCircle size={16} /> Rejeitar copy
                   </button>
                 </div>
               </div>

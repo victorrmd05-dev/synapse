@@ -1,22 +1,20 @@
 // src/app/api/tracking/generate/route.ts
 //
-// MOTOR DO AGENTE TRACKING (FOP).
+// INSTALAÇÃO DO TRACKING (FOP).
 //
-// Pega uma landing page já gerada pelo Designer (workflow_design.codigo_html),
-// roda o agente para o DIAGNÓSTICO do funil (qual template A–E, value,
-// content_name) e injeta a camada FOP (Pixel + Advanced Matching + dispatcher
-// CAPI deduplicado) de forma DETERMINÍSTICA — ver src/lib/tracking/fop.ts.
+// Pega uma landing page já gerada (workflow_design.codigo_html) e injeta a
+// camada FOP (Pixel + Advanced Matching + dispatcher CAPI deduplicado) de forma
+// DETERMINÍSTICA — ver src/lib/tracking/fop.ts.
 //
-// Arquitetura híbrida: a IA decide a INTELIGÊNCIA (hierarquia/params); o builder
-// injeta o código byte-exato (dedup/AM não podem ser "alucinados").
+// Sem IA (removida em 15/11/2026, junto com o OpenCode). O template de funil
+// (A–E) vem, nesta ordem: `tipo_funil` do body → o da instalação anterior →
+// B (LP sem popup, o caso mais comum). Para outro funil, mande `tipo_funil`.
 //
 // Disparo MANUAL, um de cada vez, pelo botão "play" em /tracking.
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { supabaseServer as supabase } from '@/lib/supabase-server';
-import { getAgentConfig, buildSystemPrompt } from '@/lib/agents/buildSystemPrompt';
-import { chatComZen } from '@/lib/opencode';
 import {
   getFunnelTemplate,
   injectFopIntoHtml,
@@ -27,15 +25,9 @@ import {
 
 interface GenerateBody {
   design_id: string;
-  /** Força um template de funil (A–E), ignorando o diagnóstico da IA. */
+  /** Força um template de funil (A–E). */
   tipo_funil?: string;
-  /** Deixa a IA re-diagnosticar mesmo já havendo instalação. Ver a trava do funil. */
-  rediagnosticar?: boolean;
 }
-
-// Vazio = usa o modelo default do Zen (gratuito). Só preencha TRACKING_MODEL se
-// quiser forçar um modelo específico — inclusive um pago, aí por sua conta.
-const TRACKING_MODEL = process.env.TRACKING_MODEL || undefined;
 
 // Endpoint público do relay CAPI que o snippet da LP vai chamar. A LP roda
 // noutro domínio, então precisa da URL ABSOLUTA do Synapse publicado.
@@ -89,11 +81,7 @@ function slugify(s: string): string {
 
 export async function POST(request: Request) {
   try {
-    const {
-      design_id,
-      tipo_funil: funilForcado,
-      rediagnosticar,
-    } = (await request.json()) as GenerateBody;
+    const { design_id, tipo_funil: funilForcado } = (await request.json()) as GenerateBody;
     if (!design_id) {
       return Response.json({ error: 'design_id é obrigatório' }, { status: 400 });
     }
@@ -140,109 +128,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Contexto pro diagnóstico (campanha + produto + copy aprovada).
+    // 3. Nome da oferta (vira content_name/content_id nos eventos).
     const { data: campanha } = await supabase
       .from('campanhas_producao')
       .select('nome_projeto, ad_minerado_id')
       .eq('id', design.campanha_id)
       .maybeSingle();
 
-    let produto: { page_name?: string; ad_title?: string; ad_copy?: string; cta_text?: string; link_url?: string } | null =
-      null;
+    let produto: { page_name?: string } | null = null;
     if (campanha?.ad_minerado_id) {
       const { data } = await supabase
         .from('ads_minerados')
-        .select('page_name, ad_title, ad_copy, cta_text, link_url')
+        .select('page_name')
         .eq('id', campanha.ad_minerado_id)
         .maybeSingle();
       produto = data;
     }
 
-    const { data: copy } = await supabase
-      .from('workflow_copywriting')
-      .select('conteudo_texto, meta_ads_copy')
-      .eq('campanha_id', design.campanha_id)
-      .eq('revisor_ok', true)
-      .not('data_aprovacao', 'is', null)
-      .order('data_aprovacao', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    // 4. Agente Tracking → diagnóstico do funil (JSON estruturado).
-    const config = await getAgentConfig('tracking');
-    if (!config) {
-      return Response.json(
-        {
-          error:
-            'Agente "tracking" não encontrado ou inativo. Rode a sincronização em /agents (Sincronizar da pasta agentes/) primeiro.',
-        },
-        { status: 400 }
-      );
-    }
-    const systemPrompt = buildSystemPrompt(config);
-
-    const userPrompt = `Diagnostique o funil desta oferta e proponha a hierarquia FOP.
-
-=== PRODUTO / OFERTA ===
-Nome do projeto: ${campanha?.nome_projeto || '—'}
-Anunciante: ${produto?.page_name || '—'}
-Título do anúncio: ${produto?.ad_title || '—'}
-CTA do anúncio: ${produto?.cta_text || '—'}
-Link de destino do anúncio: ${produto?.link_url || '—'}
-
-=== COPY APROVADA (resumo do conteúdo da página) ===
-${(copy?.conteudo_texto || produto?.ad_copy || '').slice(0, 2500)}
-
-=== TAREFA ===
-Escolha o template de funil FOP mais adequado e extraia os parâmetros.
-Responda APENAS um JSON válido, sem markdown, no formato EXATO:
-{
-  "tipo_funil": "A|B|C|D|E",
-  "content_name": "nome curto do produto/oferta",
-  "content_id": "slug-curto-do-produto",
-  "value": número (preço estimado em BRL; 0 se desconhecido),
-  "currency": "BRL",
-  "justificativa": "1 frase explicando a escolha do template"
-}
-
-Guia dos templates:
-A = LP com popup (form em popup) · B = LP sem popup (form inline) ·
-C = WhatsApp Direct (botão wa.me) · D = Instagram Direct (DM) · E = E-commerce (carrinho).`;
-
-    let diag: {
-      tipo_funil?: string;
-      content_name?: string;
-      content_id?: string;
-      value?: number;
-      currency?: string;
-      justificativa?: string;
-    } = {};
-    try {
-      // Zen (gratuito). O max_tokens: 500 daqui é elevado automaticamente pelo
-      // piso do chatComZen — modelo de raciocínio devolve content VAZIO se o
-      // orçamento acabar no "pensar" (ver src/lib/opencode.ts).
-      const resp = await chatComZen({
-        model: TRACKING_MODEL,
-        max_tokens: 500,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      });
-      diag = JSON.parse(resp.choices[0]?.message?.content || '{}');
-    } catch (err) {
-      // Fallback heurístico: sem IA, assume LP sem popup (B), o caso mais comum.
-      console.warn('[tracking/generate] diagnóstico IA falhou, usando fallback B:', err);
-      diag = { tipo_funil: 'B', justificativa: 'fallback (diagnóstico IA indisponível)' };
-    }
-
-    // TRAVA DO FUNIL: reinstalar não pode trocar a hierarquia sozinho.
-    //
-    // Medido em 29/07: três instalações seguidas da MESMA página deram E, A e E.
-    // O diagnóstico é da IA e não é determinístico — e trocar de template muda
-    // quais eventos existem, o que invalida um teste em andamento no Gerenciador.
-    // Regra: o primeiro diagnóstico manda. Para trocar de propósito, mande
-    // `tipo_funil` no body (ou `rediagnosticar: true` para deixar a IA decidir).
+    // 4. TRAVA DO FUNIL: reinstalar não troca a hierarquia sozinho — trocar de
+    // template muda quais eventos existem e invalida um teste em andamento no
+    // Gerenciador. Para trocar de propósito, mande `tipo_funil` no body.
     const jaInstalado = await supabase
       .from('workflow_tracking')
       .select('tipo_funil')
@@ -257,19 +162,19 @@ C = WhatsApp Direct (botão wa.me) · D = Instagram Direct (DM) · E = E-commerc
     if (valido(funilForcado)) {
       tipoFunil = funilForcado.toUpperCase() as FunnelType;
       origemFunil = 'forçado no pedido';
-    } else if (!rediagnosticar && valido(jaInstalado.data?.tipo_funil)) {
+    } else if (valido(jaInstalado.data?.tipo_funil)) {
       tipoFunil = (jaInstalado.data!.tipo_funil as string).toUpperCase() as FunnelType;
       origemFunil = 'mantido da instalação anterior';
     } else {
-      tipoFunil = (valido(diag.tipo_funil) ? diag.tipo_funil.toUpperCase() : 'B') as FunnelType;
-      origemFunil = 'diagnóstico da IA';
+      tipoFunil = 'B';
+      origemFunil = 'padrão (LP sem popup)';
     }
     const template = getFunnelTemplate(tipoFunil);
 
-    const nomeOferta = diag.content_name || campanha?.nome_projeto || produto?.page_name || 'Oferta';
-    const contentId = diag.content_id || slugify(nomeOferta);
-    const value = Number(diag.value) || 0;
-    const currency = diag.currency || 'BRL';
+    const nomeOferta = campanha?.nome_projeto || produto?.page_name || 'Oferta';
+    const contentId = slugify(nomeOferta);
+    const value = 0;
+    const currency = 'BRL';
 
     // 5. Injeção determinística da camada FOP no HTML do Designer.
     const snippetParams: SnippetParams = {
@@ -318,7 +223,7 @@ C = WhatsApp Direct (botão wa.me) · D = Instagram Direct (DM) · E = E-commerc
       hierarquia_json: template.eventos,
       codigo_html_final: htmlFinal,
       status: 'instalado',
-      observacoes: diag.justificativa || null,
+      observacoes: `Funil ${tipoFunil}: ${origemFunil}`,
       data_atualizacao: new Date().toISOString(),
     };
 
@@ -364,7 +269,6 @@ C = WhatsApp Direct (botão wa.me) · D = Instagram Direct (DM) · E = E-commerc
       eventos: template.eventos.length,
       content_name: nomeOferta,
       value,
-      justificativa: diag.justificativa,
       arquivo,
       registro,
     });

@@ -39,24 +39,24 @@ Não confundir com os repos de **agentes** (`victorrmd05-dev/agents`,
 
 ---
 
-## 💸 Política de custo — o default é GRATUITO
+## 💸 IA no app — geração de conteúdo NÃO roda aqui
 
-- **Provider padrão = OpenCode Zen** (`src/lib/opencode.ts`, `chatComZen`), endpoint compatível
-  com OpenAI, modelo `deepseek-v4-flash-free`, via `OPENCODE_API_KEY`. **Não gera fatura.**
-- **Provider pago só por escolha explícita**, nunca por fallback silencioso. Hoje cobram:
-  `DESIGN_PROVIDER=openai|anthropic`, e agente com `modelo` começando em `gpt` na `agentes_config`.
-  Com um modelo `claude*` na config, o `generateWithProvider` tenta a Anthropic **primeiro**.
-- **Exceção intencional:** `/api/ai/diagnostic` e `/api/ai/deep-diagnostic` chamam a Anthropic
-  direto, **sem caminho gratuito** (`ANTHROPIC_DIAGNOSTIC_MODEL`, default `claude-sonnet-5`).
-  Rodam sob demanda, nunca em loop.
+**Decidido pelo Fernando em 15/11/2026.** O OpenCode Zen foi removido (chave expirada, modelo
+`deepseek-v4-flash-free` indisponível) e, junto, **todas as rotas que geravam conteúdo**:
+`/api/copywriting/generate`, `/api/revisor/review`, `/api/design/generate`. Não recriar.
+
+- **Copy, revisão e landing page são feitas no Claude Code** (skills `copy`,
+  `landing-page-vendas`) e gravadas direto no Supabase. LP sobe com `scripts/lp-para-dashboard.mjs`.
+  As telas (Produção, Copywriting, Revisor, Design) só exibem, editam e aprovam.
+- **Tracking** (`/api/tracking/generate`) continua no app, **sem IA**: a injeção do FOP é
+  determinística. Funil = `tipo_funil` do body → o da instalação anterior → `B`.
+- A IA que sobrou (diagnóstico/plano do Meta Ads, dossiê, mineração) passa por
+  `generateWithProvider`: **Claude**, ou OpenAI se o agente tiver `modelo` `gpt*`. **Sem fallback** —
+  se o Claude falhar, o erro aparece.
+- `/api/ai/diagnostic` e `/api/ai/deep-diagnostic` chamam a Anthropic direto
+  (`ANTHROPIC_DIAGNOSTIC_MODEL`, default `claude-sonnet-5`). Rodam sob demanda, nunca em loop.
 - 💸 **WaveSpeed é o único que queima dinheiro a cada clique** — pré-pago, não reembolsável.
   Nada nela pode disparar sozinho, em loop, ou como fallback.
-- ⚠️ **Pegadinha do Zen:** `deepseek-v4-flash` é modelo de RACIOCÍNIO. Medido: de 1032 tokens de
-  saída, **965 foram raciocínio**. Com `max_tokens` baixo o `content` volta **VAZIO, com HTTP 200
-  e sem erro**. Por isso `chatComZen` aplica um piso (`OPENCODE_MIN_MAX_TOKENS`, default 8000).
-  **Nunca chame o Zen sem esse piso.**
-- **Julgamento de verdade não roda no app.** Copy final, landing page e dossiê são feitos no
-  Claude Code (skills `copy`, `landing-page-vendas`) e gravados direto no Supabase.
 - ⚠️ `callOptimizationPlan` em `src/lib/anthropic.ts` é **código morto** — nenhuma rota chama.
 
 ---
@@ -71,8 +71,8 @@ anúncios, **eu mesmo avalio** e escrevo em `ads_minerados` com `score_escala`,
 
 **NÃO usar `/api/mineracao/run` para isto.** Ela existe e funciona, mas encadeia uma
 avaliação por IA que hoje é caminho morto: a Anthropic está **sem crédito** (medido:
-`HTTP 400 · credit balance is too low`) e o Zen respondeu **`Not Found`**. Cada anúncio
-gasta uma chamada condenada antes de cair no fallback. É lento e não julga melhor que eu.
+`HTTP 400 · credit balance is too low`) e não há mais fallback (o OpenCode saiu em 15/11).
+É lento e não julga melhor que eu.
 
 > A frase do Fernando: *"se fosse pra usar a API não tava pedindo pra você"*. Ele paga a
 > mim para ser a inteligência — enfileirar uma IA quebrada dentro do app é gastar duas vezes.
@@ -150,7 +150,7 @@ tabela, não do disco. O sintoma é idêntico ao de `max_tokens` baixo.
 🚨 **JULGAMENTO NÃO SE HARDCODA NA ROTA.** A rota define o **contrato de saída** (o JSON que
 ela sabe parsear); os **critérios** moram no markdown. Furar isso tem um efeito colateral pior
 que a regra: em 03/08 descobrimos que a rubrica inteira do Revisor vivia na
-`/api/revisor/review`, e o `SKILL.md` dele não tinha rubrica nenhuma — **editar o cérebro do
+`/api/revisor/review` (rota removida em 15/11), e o `SKILL.md` dele não tinha rubrica nenhuma — **editar o cérebro do
 agente não mudava o julgamento em nada, e ninguém percebia.**
 
 ⚠️ **Agente aqui é uma chamada de API única — sem MCP, sem banco, sem ferramenta.** Ele recebe

@@ -2,13 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, RefreshCw, FolderKanban, PlayCircle, Clock, Microscope, PenLine } from 'lucide-react';
+import { Search, RefreshCw, FolderKanban, PlayCircle, Clock, Microscope } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 export default function ProducaoPage() {
   const [search, setSearch] = useState("");
   const [campanhas, setCampanhas] = useState<any[]>([]);
-  const [gerandoCopy, setGerandoCopy] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCampanhas();
@@ -42,43 +41,22 @@ export default function ProducaoPage() {
     }
   }
 
-  // Rascunho da copy pelo agente Copywriting (roda no OpenCode Zen — grátis).
-  // Quando a campanha veio de uma autópsia, a rota injeta as seções do dossiê no
-  // prompt, então o rascunho já nasce ancorado na análise do concorrente.
-  // A versão final continua podendo ser escrita no Claude Code, que sobrescreve.
-  async function gerarCopy(campanhaId: string) {
-    setGerandoCopy(campanhaId);
-    try {
-      const res = await fetch('/api/copywriting/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campanha_id: campanhaId }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) alert(json.detalhe ?? json.error ?? 'Falha ao gerar a copy.');
-    } catch (e) {
-      alert((e as Error).message);
-    }
-    setGerandoCopy(null);
-    fetchCampanhas();
-  }
-
   /** Onde a campanha está e para onde o Fernando deve ir agora. */
-  function proximoPasso(item: any): { rotulo: string; href: string | null; pronto: boolean; gerar: boolean } {
+  // A geração de conteúdo por IA saiu do app: copy, LP e tracking são
+  // escritos no Claude Code e gravados direto no Supabase. Aqui só mostramos
+  // em que etapa a campanha está.
+  function proximoPasso(item: any): { rotulo: string; href: string | null; pronto: boolean } {
     const copy = (item.workflow_copywriting ?? [])[0];
     const design = (item.workflow_design ?? [])[0];
-    const p = (rotulo: string, href: string | null, pronto = false, gerar = false) =>
-      ({ rotulo, href, pronto, gerar });
+    const p = (rotulo: string, href: string | null, pronto = false) => ({ rotulo, href, pronto });
 
     if (design?.url_recurso) return p('No ar', '/design', true);
     if (design?.codigo_html) return p('Aprovar a LP', '/design');
     if (design) return p('Aguardando a LP', null);
     if (copy?.data_aprovacao) return p('Copy aprovada', '/design');
-    // Rejeitada ou vazia: dá para (re)gerar. O agente recebe as notas do revisor.
-    if (copy?.status === 'rejeitado') return p('Refazer a copy', null, false, true);
-    if (copy?.status === 'gerando') return p('Escrevendo a copy…', null);
+    if (copy?.status === 'rejeitado') return p('Copy rejeitada — refazer no Claude Code', null);
     if (copy) return p('Revisar a copy', '/revisor');
-    return p('Gerar a copy', null, false, true);
+    return p('Aguardando a copy (Claude Code)', null);
   }
 
   return (
@@ -153,15 +131,6 @@ export default function ProducaoPage() {
                     >
                       <PlayCircle size={14} /> {passo.rotulo}
                     </Link>
-                  ) : passo.gerar ? (
-                    <button
-                      onClick={() => gerarCopy(item.id)}
-                      disabled={gerandoCopy === item.id}
-                      className="bg-primary/15 border border-primary/40 text-primary hover:bg-primary/25 disabled:opacity-40 text-sm font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
-                    >
-                      <PenLine size={14} />
-                      {gerandoCopy === item.id ? 'Escrevendo…' : 'Gerar copy'}
-                    </button>
                   ) : (
                     <span className="text-sm text-secondary flex items-center gap-1.5">
                       <Clock size={14} /> {passo.rotulo}

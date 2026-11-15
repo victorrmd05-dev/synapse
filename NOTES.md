@@ -111,7 +111,8 @@ Consolidado de três listas que viviam espalhadas. **Ordem: prazo real primeiro.
 - [x] ~~📦 Commitar o ajuste de seleção de anúncio em `AdCreatives`~~ — resolvido em 23/08/2026,
       commit `3fbb71c` (bundlado junto com Hook Rate/Hold Rate, que dependia da mesma variável
       `selectedAd`). Ver `🩺 Sessão de correções e features (23/08)`.
-- [ ] 🚨 **Conferir se o OpenCode Zen ainda responde** — é a raiz de tudo que usa IA no app.
+- [x] ~~Conferir se o OpenCode Zen ainda responde~~ — chave expirada; OpenCode **removido** em
+      15/11/2026 junto com as rotas de copy, revisor e design (geração passa a ser no Claude Code).
 - [ ] 🔴 **Desenhar RLS real ANTES do primeiro deploy do painel.** 17 tabelas com
       `USING (true)` para INSERT/UPDATE/DELETE + repo público + anon key no navegador =
       qualquer um lê e **apaga** o banco. 📌 `tracking_config` fica como está (RLS ligado, zero

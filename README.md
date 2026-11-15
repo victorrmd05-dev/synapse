@@ -269,7 +269,6 @@ em detalhe, com os avisos de custo.
 
 | Para usar… | Precisa de | Onde pegar |
 |---|---|---|
-| Gerar copy, dossiê, diagnóstico (**grátis**) | `OPENCODE_API_KEY` | <https://opencode.ai/> |
 | 💸 Análise profunda / auditoria de campanha | `ANTHROPIC_API_KEY` | <https://console.anthropic.com/> — **ver 3.4 abaixo** |
 | Minerar anúncios | `SCRAPE_CREATORS_API_KEY` | <https://scrapecreators.com/> |
 | Meta Ads (dashboard, campanhas) | `META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` | <https://developers.facebook.com/> |
@@ -278,8 +277,8 @@ em detalhe, com os avisos de custo.
 | Narração dos vídeos | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | <https://elevenlabs.io/> |
 | 💸 Gerar clipe de vídeo | `WAVESPEED_API_KEY`, `WAVESPEED_MODEL` | <https://wavespeed.ai/accesskey> |
 
-> 💸 **Sobre custo de IA:** o provider **padrão é gratuito** (OpenCode Zen). Anthropic e
-> OpenAI só entram por escolha explícita, nunca como fallback silencioso. A única coisa
+> 💸 **Sobre custo de IA:** o app não gera mais copy, LP nem revisão — isso é feito no
+> Claude Code. A IA que sobrou (Meta Ads, dossiê) roda no Claude; OpenAI só por escolha explícita. A única coisa
 > que queima dinheiro a cada clique é a **WaveSpeed** (geração de clipe), que é pré-paga
 > e não reembolsável. Nada nela dispara sozinho, em loop ou como fallback.
 
