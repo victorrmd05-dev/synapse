@@ -77,7 +77,58 @@ destino**. 🧠 O **MCP do Obsidian voltou a funcionar** e o segundo cérebro es
 
 ---
 
-## 🔴 ONDE ESTAMOS — 04/08/2026
+## ⏭️ RETOMAR DAQUI — 24/12/2026
+
+Sessão encerrada pelo Fernando com o projeto restaurado, o painel respondendo e o cofre em dia
+(Sessão 25 e o registro retroativo de 21 a 23/08). Detalhes em `♻️ Restauração do projeto (24/12)`.
+
+### 🧭 Agentes e skills reorganizados (24/12, a pedido do Fernando)
+
+Cinco dos sete agentes não eram mais lidos por ninguém ou repetiam o que o Claude Code já faz.
+A regra agora está no `CLAUDE.md` (`🧭 Onde mora cada instrução`): **cada assunto num lugar só, e
+o lugar depende de quem lê.**
+
+- **`agentes/` ficou com 2**: `gestor-meta-ads` e `autopsia`, os que a IA do app usa.
+- **`.claude/skills/` ficou com 4**: `mineracao-ofertas` (recebeu as armadilhas do `COLETA.md`, a
+  lista negra e o descarte), `landing-page-vendas`, e as novas `revisao-copy` (rubrica dos 7
+  critérios) e `entrega-copy` (os cinco campos). Não foram levados a escassez e os números
+  inventados do `TEMPLATE.md` antigo, nem a régua que punha longevidade em primeiro.
+- **Arquivados** em `docs/historico/agentes/`: minerador, copywriting, revisor, designer-webmaster
+  e tracking. As cinco linhas de `agentes_config` foram **apagadas do banco**; cópia das sete em
+  `.claude/backups/agentes_config-2026-12-24.json` (só nesta máquina).
+- **Removidos:** a rota `/api/mineracao/run`, a busca da tela `/mineracao` e
+  `src/lib/minerador-blacklist.ts` (a lista foi para a skill). O acervo continua.
+- `/api/agents/sync` (sync antigo pelo GitHub, que ninguém chama) ainda listava os cinco e os
+  recriaria no banco; tirados do mapa. A rota em si é código morto.
+- **Skills com repositório próprio e privado:** `victorrmd05-dev/synapse-skills`, git dentro de
+  `.claude/skills/`. Editou skill, é lá que se commita.
+- As duas skills novas **ainda não foram usadas numa copy de verdade**.
+
+**Esperando decisão do Fernando (não fazer sem ele pedir):**
+
+- [ ] 📊 **Refazer o filtro de campanhas ativas no `/meta-ads/dashboard`** (recomendado, pequeno). O
+      fix de 21/08 nunca foi commitado e se perdeu: `handleSync()` em
+      `src/app/meta-ads/dashboard/page.tsx` usa a lista do sync sem filtrar `ativo`. Campanha
+      pausada com gasto no período aparece e entra nos totais. Visto no código, não na tela.
+      Alternativa: fazer junto com o filtro por conta (ver `⏸️ Represado por gatilho`).
+- [ ] 🔑 **Revogar o token antigo da Meta** (21/08). Antes, conferir se isso não derruba o novo.
+      Substitui a pendência "Rotacionar `META_ACCESS_TOKEN`".
+- [ ] 🔒 **Fechar as permissões do Supabase** — é a pendência de RLS em `⏰ Tem relógio correndo`.
+- [ ] 📁 **Procurar cópias da pasta `lps/`**, que ficava fora do git.
+
+**Cuidados ao recomeçar:**
+
+- O Supabase é o banco de verdade: não editar, excluir, sincronizar nem rodar agentes sem pedido.
+- `/meta-ads/dashboard` **grava no banco ao abrir**; `/design` pode disparar pixel e CAPI reais.
+  Avisar o Fernando antes de abrir qualquer uma.
+- **Push:** o `GITHUB_TOKEN` do `.env.local` foi usado só no envio, sem gravar na URL do `origin`.
+  O gerenciador de credenciais do Windows não foi testado e já teve a conta errada.
+
+---
+
+## 🗄️ ONDE ESTÁVAMOS — 04/08/2026
+
+> Retrato antigo, mantido como referência. O estado atual é o bloco acima.
 
 **Um dia inteiro de trabalho de 03/08 e 04/08 está solto na árvore**, sem commit desde
 `bb91cf5` (02/08). O último push levou `origin/main` para `46cc1cd`.
@@ -158,7 +209,8 @@ Consolidado de três listas que viviam espalhadas. **Ordem: prazo real primeiro.
       401. Só importa para scrapear página de vendas.
 - [ ] ☁️ **Apagar `autopsia-saga-adestramento-4aff5b.pages.dev`** no Cloudflare (sobra da época
       em que a autópsia publicava) e zerar `autopsias.dossie_html_url`.
-- [ ] 🔒 **Rotacionar `META_ACCESS_TOKEN`** — apareceu no chat durante o build de 29/06.
+- [x] ~~🔒 Rotacionar `META_ACCESS_TOKEN`~~ — token novo em 24/12/2026. Falta revogar o antigo: ver
+      `⏭️ RETOMAR DAQUI`.
 
 ### 💸 Decisão de custo
 
@@ -185,8 +237,9 @@ Consolidado de três listas que viviam espalhadas. **Ordem: prazo real primeiro.
 - [ ] 📄 **Spec `docs/superpowers/specs/2026-07-28-esteira-producao-design.md`** — escrita e nunca
       executada; boa parte virou realidade por outro caminho. **Decidir: apagar ou atualizar.**
 - [ ] 📌 **Pendências de OFERTA do Método do Corredor** (formato de entrega, objeção do corredor
-      de 3 min, URL de checkout, pixel real, ticket) — moram em
-      `low-ticket/metodo-do-corredor/notes.md`, **não neste repo**.
+      de 3 min, URL de checkout, pixel real, ticket) — moravam em
+      `low-ticket/metodo-do-corredor/notes.md`, pasta **perdida** (24/12). Refazer do zero se a
+      oferta voltar.
 
 ---
 
@@ -241,8 +294,12 @@ chaves de IA e pagas.
 - O filtro por `ad_account_id` em Campanhas, citado em 23/08 como não commitado.
 - As mudanças sem commit de 14/12 em autópsia, produção, mineração e meta-ads, e a migration de
   `mineracao_keywords` (a tabela continua no banco, com 21 termos).
+- O filtro de campanhas ativas no `/meta-ads/dashboard`, feito em 21/08 e nunca commitado.
 - O conteúdo de `lps/`, `analises-ia/`, `dossies/`, `relatorios/` e `prints_gerenciador/`, que
-  ficam fora do git.
+  ficam fora do git. O dossiê *Receitas da Cuca* continua no banco (`autopsias.dossie_md`).
+- A pasta `low-ticket/`, que ficava ao lado do projeto (LPs `alimento-sagrado` e
+  `metodo-do-corredor` e o gabarito de dossiê). **Decisão do Fernando: não procurar mais.** O
+  `agentes/autopsia/SKILL.md` deixou de citá-la e foi sincronizado com o Supabase (só ele).
 
 ### Skills `mineracao-ofertas` e `landing-page-vendas`: não se perderam
 

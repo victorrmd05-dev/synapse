@@ -6,8 +6,8 @@
 // resized_image_url, video_hd_url, video_preview_image_url…). Por isso a miniatura
 // vinha vazia (e caía num placeholder) — estes helpers olham images, videos E cards.
 //
-// Puro (sem deps de servidor) → usado tanto na rota /mineracao/run quanto no
-// componente client /mineracao.
+// Puro (sem deps de servidor) → usado tanto na coleta da autópsia
+// (src/lib/autopsia/coleta.ts) quanto no componente client /mineracao.
 //
 // ⚠️ URLs do FB CDN são assinadas e EXPIRAM. A miniatura reflete o anúncio real
 // enquanto a URL é válida (mineração recente). Persistir a imagem (download +

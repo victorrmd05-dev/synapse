@@ -33,8 +33,7 @@ const OBRIGATORIOS: Field[] = ['agents_md', 'skill_md'];
 // ⚠️ Agente NOVO precisa entrar aqui: slug ausente cai no fim da lista (ver
 // `ordenarAgentes`), o que faz parecer que ele "não apareceu" depois do sync.
 const ORDEM_AGENTES = [
-  'alavanca-ceo', 'cto', 'minerador', 'autopsia', 'copywriting',
-  'revisor', 'designer-webmaster', 'video-maker', 'tracking', 'gestor-meta-ads',
+  'autopsia', 'gestor-meta-ads',
 ];
 function ordenarAgentes(lista: AgenteConfigRow[]): AgenteConfigRow[] {
   const idx = (slug: string) => {
@@ -44,16 +43,10 @@ function ordenarAgentes(lista: AgenteConfigRow[]): AgenteConfigRow[] {
   return [...lista].sort((a, b) => idx(a.slug) - idx(b.slug));
 }
 
-// Página do dashboard que cada agente "opera". CEO e CTO não têm página própria
-// (CEO = aprovações do usuário; CTO = infra/suporte técnico aos outros).
+// Página do dashboard que cada agente "opera". Só existem aqui os agentes que a IA
+// do app usa; mineração, copy, revisão e LP são skills do Claude Code (.claude/skills).
 const PAGINA_DO_AGENTE: Record<string, { href: string; label: string }> = {
-  minerador: { href: '/mineracao', label: 'Mineração' },
   autopsia: { href: '/autopsia', label: 'Autópsia' },
-  copywriting: { href: '/copywriting', label: 'Copywriting' },
-  revisor: { href: '/revisor', label: 'Revisor' },
-  'designer-webmaster': { href: '/design', label: 'Design/Webmaster' },
-  'video-maker': { href: '/video-maker', label: 'Video Maker' },
-  tracking: { href: '/tracking', label: 'Tracking' },
   'gestor-meta-ads': { href: '/meta-ads/dashboard', label: 'Gestor Meta Ads' },
 };
 

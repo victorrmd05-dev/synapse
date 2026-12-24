@@ -5,23 +5,8 @@ import { Search, RefreshCw, Star, X, Database, CheckCircle2, Globe, BookOpen, Vi
 import { supabase } from '../../lib/supabase';
 import { pickThumbnail, pickVideos } from '../../lib/minerador-media';
 
-// Países para mineração. A jogada clássica de dropshipping/low-ticket é garimpar
-// ofertas já VALIDADAS na gringa (EUA, Europa) e trazer pro Brasil. O código ISO-2
-// é o que a ScrapeCreators espera no parâmetro `country`.
-const PAISES = [
-  { code: 'BR', label: '🇧🇷 Brasil' },
-  { code: 'US', label: '🇺🇸 Estados Unidos' },
-  { code: 'GB', label: '🇬🇧 Reino Unido' },
-  { code: 'PT', label: '🇵🇹 Portugal' },
-  { code: 'ES', label: '🇪🇸 Espanha' },
-  { code: 'IT', label: '🇮🇹 Itália' },
-  { code: 'DE', label: '🇩🇪 Alemanha' },
-  { code: 'FR', label: '🇫🇷 França' },
-  { code: 'CA', label: '🇨🇦 Canadá' },
-  { code: 'AU', label: '🇦🇺 Austrália' },
-  { code: 'MX', label: '🇲🇽 México' },
-];
-
+// Esta tela é o ACERVO: a busca e a avaliação são feitas no Claude Code (skill
+// `mineracao-ofertas`), que grava em ads_minerados. Aqui só se cura e aprova.
 export default function MineracaoPage() {
   const [search, setSearch] = useState("");
   const [produtos, setProdutos] = useState<any[]>([]);
@@ -29,10 +14,6 @@ export default function MineracaoPage() {
   const [selectedAd, setSelectedAd] = useState<any | null>(null);
   const [isApproving, setIsApproving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [miningQuery, setMiningQuery] = useState("Frete Grátis");
-  const [miningCountry, setMiningCountry] = useState("BR");
-  const [isMining, setIsMining] = useState(false);
-  const [miningMsg, setMiningMsg] = useState<string | null>(null);
   const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
   const [isPurging, setIsPurging] = useState(false);
   // Feedback do gatilho do Copywriter (geração roda em background após aprovar).
@@ -102,36 +83,6 @@ export default function MineracaoPage() {
       
       setProdutos(uniqueData);
       setStats({ produtos: uniqueData.length, criativos: uniqueData.length * 3 });
-    }
-  }
-
-  async function minerar() {
-    const query = miningQuery.trim();
-    if (!query || isMining) return;
-    setIsMining(true);
-    setMiningMsg(null);
-    try {
-      const res = await fetch('/api/mineracao/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, country: miningCountry, limit: 8, apenas_validados: true }),
-      });
-      const json = await res.json();
-      if (!res.ok || json.error) {
-        setMiningMsg(`❌ ${json.error || `HTTP ${res.status}`}${json.detalhe ? ' — ' + json.detalhe : ''}`);
-      } else {
-        const bl = json.bloqueados_lista_negra ?? 0;
-        const paisLabel = PAISES.find(p => p.code === json.country)?.label ?? json.country;
-        setMiningMsg(
-          `✓ ${paisLabel} · "${json.query}": ${json.avaliados} avaliados · ${bl} bloqueados pela lista negra · ${json.inseridos} salvos no painel.` +
-          (json.inseridos === 0 ? ' Nenhuma oferta boa nessa keyword — tente outra.' : '')
-        );
-        await fetchProdutos();
-      }
-    } catch (e: any) {
-      setMiningMsg(`❌ Falha de rede: ${e?.message || 'erro desconhecido'}`);
-    } finally {
-      setIsMining(false);
     }
   }
 
@@ -282,38 +233,7 @@ export default function MineracaoPage() {
       <div className="flex items-end justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-white tracking-tight mb-1">Mineração de Produtos</h1>
-          <p className="text-secondary text-sm">Inteligência Artificial processando tendências globais do Meta Ads.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            value={miningCountry}
-            onChange={(e) => setMiningCountry(e.target.value)}
-            disabled={isMining}
-            title="País de origem dos anúncios (minere ofertas validadas na gringa)"
-            className="px-3 py-2 bg-[#13131b] border border-surface-elevated rounded-lg text-sm text-text-primary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            {PAISES.map((p) => (
-              <option key={p.code} value={p.code}>{p.label}</option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={miningQuery}
-            onChange={(e) => setMiningQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') minerar(); }}
-            disabled={isMining}
-            placeholder="Palavra-chave (ex: Frete Grátis)"
-            className="px-3 py-2 w-60 bg-[#13131b] border border-surface-elevated rounded-lg text-sm text-text-primary placeholder-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50 transition-colors"
-          />
-          <button
-            onClick={minerar}
-            disabled={isMining || !miningQuery.trim()}
-            className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 transition-colors shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-50 whitespace-nowrap"
-          >
-            {isMining
-              ? <><Loader2 size={16} className="animate-spin" /> Minerando…</>
-              : <><Sparkles size={16} /> Minerar com IA</>}
-          </button>
+          <p className="text-secondary text-sm">Ofertas mineradas e avaliadas no Claude Code. Aqui você favorita, autopsia e aprova.</p>
         </div>
       </div>
 
@@ -328,19 +248,6 @@ export default function MineracaoPage() {
               <X size={15} />
             </button>
           </div>
-        </div>
-      )}
-
-      {(miningMsg || isMining) && (
-        <div className="mb-6 -mt-3 text-sm">
-          {isMining ? (
-            <span className="text-secondary flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin" />
-              Buscando na Meta Ad Library e avaliando cada anúncio com a IA — pode levar até ~1 min.
-            </span>
-          ) : (
-            <span className={miningMsg?.startsWith('❌') ? 'text-status-red' : 'text-status-green'}>{miningMsg}</span>
-          )}
         </div>
       )}
 

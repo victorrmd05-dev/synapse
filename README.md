@@ -75,6 +75,10 @@ todos se comunicam.
 | 09 | **Video-Maker** | Gera o clipe e monta o anúncio final | `video_jobs` |
 | 10 | **Gestor-Meta-Ads** | Gestão e otimização do tráfego pago | `meta_campaigns` |
 
+> **Quem executa hoje:** só **Autópsia** e **Gestor-Meta-Ads** usam a IA de dentro do app (pasta
+> `agentes/`). Mineração, copy, revisão e landing page são feitas no **Claude Code**, com skills
+> próprias, e gravadas no Supabase; as telas exibem, editam e aprovam. O Tracking é código, sem IA.
+
 ### Pipeline de produção
 
 ```
@@ -642,7 +646,7 @@ mais senha comum). Crie um em <https://github.com/settings/tokens> → *Generate
 ├── remotion/             # Renderizador de vídeo — projeto SEPARADO, nunca importado pelo site
 ├── scripts/              # Workers e utilitários de linha de comando
 ├── supabase/migrations/  # Histórico do banco, em ordem cronológica
-├── agentes/              # O "cérebro" de cada agente, em markdown
+├── agentes/              # O "cérebro" dos agentes que a IA do app usa, em markdown
 ├── docs/superpowers/     # Especificações e planos de implementação
 ├── .env.local.example    # Modelo das variáveis de ambiente (documentação viva)
 ├── CLAUDE.md             # Regras e arquitetura — leitura obrigatória para desenvolver

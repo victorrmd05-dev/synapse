@@ -9,12 +9,11 @@ skills-lock.json
 # Paperclip Agents & Skills (Local Only)
 paperclip_config/
 
-# Design references — repo-ferramenta (ui-ux-pro-max) é só dev-time (uso local +
-# MCP Magic). Pesado (screenshots/cli/python) e o agente runtime não o consome.
-# Já a biblioteca de marcas (awesome-design-md/*.md) É versionada — o motor de
-# injeção dinâmica em /api/design/generate lê os DESIGN.md dela em runtime.
-agentes/designer-webmaster/references/ui-ux-pro-max-skill/
-agentes/designer-webmaster/references/awesome-design-md/.github/
+# Design references do agente designer-webmaster (arquivado em 24/12/2026).
+# O ui-ux-pro-max é pesado (screenshots/cli/python) e nunca foi versionado; a
+# biblioteca de marcas (awesome-design-md/*.md) é.
+docs/historico/agentes/designer-webmaster/references/ui-ux-pro-max-skill/
+docs/historico/agentes/designer-webmaster/references/awesome-design-md/.github/
 # dependencies
 node_modules
 .pnp

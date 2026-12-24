@@ -45,8 +45,9 @@ Não confundir com os repos de **agentes** (`victorrmd05-dev/agents`,
 `deepseek-v4-flash-free` indisponível) e, junto, **todas as rotas que geravam conteúdo**:
 `/api/copywriting/generate`, `/api/revisor/review`, `/api/design/generate`. Não recriar.
 
-- **Copy, revisão e landing page são feitas no Claude Code** (skills `copy`,
-  `landing-page-vendas`) e gravadas direto no Supabase. LP sobe com `scripts/lp-para-dashboard.mjs`.
+- **Copy, revisão e landing page são feitas no Claude Code** (skills `copy` + `entrega-copy`,
+  `revisao-copy`, `landing-page-vendas`) e gravadas direto no Supabase. LP sobe com
+  `scripts/lp-para-dashboard.mjs`.
   As telas (Produção, Copywriting, Revisor, Design) só exibem, editam e aprovam.
 - **Tracking** (`/api/tracking/generate`) continua no app, **sem IA**: a injeção do FOP é
   determinística. Funil = `tipo_funil` do body → o da instalação anterior → `B`.
@@ -61,7 +62,25 @@ Não confundir com os repos de **agentes** (`victorrmd05-dev/agents`,
 
 ---
 
-## ⛏️ MINERAÇÃO — quem faz é o CLAUDE, não a rota
+## 🧭 Onde mora cada instrução — depende de QUEM LÊ
+
+**Decidido pelo Fernando em 24/12/2026.** Cada assunto mora num lugar só:
+
+| Quem lê | Onde | O que tem hoje |
+|---|---|---|
+| **Claude Code** (direto do disco) | `.claude/skills/` | `mineracao-ofertas`, `entrega-copy`, `revisao-copy`, `landing-page-vendas` |
+| **A IA do app** (via banco, só depois do sync) | `agentes/` | `gestor-meta-ads`, `autopsia` |
+
+- Assunto novo que o Claude Code faz → skill. Só vira pasta em `agentes/` se uma rota chamar a IA.
+- ⚠️ `.claude/` está **fora do git deste repo** (que é público). As skills têm repositório próprio e
+  **privado**, `victorrmd05-dev/synapse-skills`, com o git dentro de `.claude/skills/`. **Editou
+  skill → é lá que se commita** (vale a regra nº 1).
+- Os agentes aposentados estão em `docs/historico/agentes/`. **Não devolver para `agentes/`**: o
+  sync recria no banco toda subpasta que achar lá.
+
+---
+
+## ⛏️ MINERAÇÃO — quem faz é o CLAUDE
 
 **Decidido pelo Fernando em 03/08/2026. Não voltar atrás sem ele mandar.**
 
@@ -69,13 +88,10 @@ Minerar = **eu** chamo a ScrapeCreators direto (`node --env-file=.env.local`), l
 anúncios, **eu mesmo avalio** e escrevo em `ads_minerados` com `score_escala`,
 `categoria_ia` e `notas_ia` preenchidos por mim.
 
-**NÃO usar `/api/mineracao/run` para isto.** Ela existe e funciona, mas encadeia uma
-avaliação por IA que hoje é caminho morto: a Anthropic está **sem crédito** (medido:
-`HTTP 400 · credit balance is too low`) e não há mais fallback (o OpenCode saiu em 15/11).
-É lento e não julga melhor que eu.
+A rota `/api/mineracao/run`, a busca da tela e o agente Minerador foram removidos em
+24/12/2026. **Não recriar.** `/mineracao` ficou só como acervo: favoritar, autopsiar, aprovar.
 
-> A frase do Fernando: *"se fosse pra usar a API não tava pedindo pra você"*. Ele paga a
-> mim para ser a inteligência — enfileirar uma IA quebrada dentro do app é gastar duas vezes.
+> A frase do Fernando: *"se fosse pra usar a API não tava pedindo pra você"*.
 
 **Ao minerar, sempre:**
 1. Endpoint `GET https://api.scrapecreators.com/v1/facebook/adLibrary/search/ads`
@@ -188,7 +204,7 @@ return () => { supabase.removeChannel(channel); };
 Padrão de rota de agente — **nunca hardcode prompt no código**:
 
 ```ts
-const config = await getAgentConfig('copywriting');   // Sistema A
+const config = await getAgentConfig('autopsia');      // Sistema A
 const systemPrompt = buildSystemPrompt(config);       // SOUL + AGENTS + TOOLS + SKILL
 ```
 
@@ -244,7 +260,8 @@ Só quando estiver **testado e funcionando** (não só escrito):
 | Módulo fechado mais recente (a partir de 03/08) | [`documentos/NOTES_ARQUIVO.md`](documentos/NOTES_ARQUIVO.md) |
 | Relatório/planilha exportado do Gerenciador de Anúncios (Meta) | pasta `relatorios/` (fora do git — ver `.gitignore`) |
 | Specs e planos de implementação | [`docs/superpowers/`](docs/superpowers/) |
-| Cérebro dos agentes | [`agentes/`](agentes/) |
+| Cérebro dos agentes do app | [`agentes/`](agentes/) |
+| Agentes aposentados (viraram skill) | [`docs/historico/agentes/`](docs/historico/agentes/) |
 | Todas as variáveis de ambiente, comentadas | [`.env.local.example`](.env.local.example) |
 | Histórico do banco | [`supabase/migrations/`](supabase/migrations/) |
 

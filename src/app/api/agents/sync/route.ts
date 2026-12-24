@@ -37,35 +37,12 @@ const AGENT_MAP: Record<
     agentPath: 'agents/cto',
     skillPath: 'skills/infra-tech-skill',
   },
-  minerador: {
-    nome: 'Minerador',
-    agentPath: 'agents/minerador',
-    skillPath: 'skills/minerador-skill',
-  },
-  copywriting: {
-    nome: 'Copywriting',
-    agentPath: 'agents/copywriting',
-    skillPath: 'skills/copywriting',
-  },
-  revisor: {
-    nome: 'Revisor',
-    agentPath: 'agents/revisor',
-    skillPath: 'skills/quality-check-skill',
-  },
-  'designer-webmaster': {
-    nome: 'Designer-Webmaster',
-    agentPath: 'agents/designer-webmaster',
-    skillPath: 'skills/webmaster-skill',
-  },
+  // minerador, copywriting, revisor, designer-webmaster e tracking saíram em
+  // 24/12/2026: viraram skills do Claude Code. Recolocar aqui os recria no banco.
   'video-maker': {
     nome: 'Video-Maker',
     agentPath: 'agents/video-maker',
     skillPath: 'skills/video-maker-skill',
-  },
-  tracking: {
-    nome: 'Tracking',
-    agentPath: 'agents/tracking',
-    skillPath: 'skills/tracking-skill',
   },
   'gestor-meta-ads': {
     nome: 'Gestor-Meta-Ads',
