@@ -9,7 +9,13 @@
 > aqui é **o presente**: o que está aberto, o que morde, e a sessão mais recente.
 > Módulo fechado sai daqui e vai para o arquivo — é o que impede o arquivo de virar sedimento.
 
-**Última atualização: 23/08/2026 (noite).** 🚀 **"Executar plano de otimização" corrigido** —
+**Última atualização: 24/12/2026.** ♻️ **Projeto restaurado** (repo recuperado no GitHub e
+clonado de novo, no commit `34d253e`) e rodando em `localhost:3000` com os dados reais do
+Supabase. 🔑 Token da Meta trocado e validado. ⏸️ **Campanhas mostra 4 campanhas de uma conta
+antiga** — o Fernando decidiu deixar como está e resolver **quando subir campanha**. Ver
+`♻️ Restauração do projeto (24/12)`.
+
+**Última atualização anterior: 23/08/2026 (noite).** 🚀 **"Executar plano de otimização" corrigido** —
 eram **três bugs empilhados** na Graph API (`age_range` obsoleto rejeitando o clone do
 targeting; declaração de Anunciante/Pagador agora exigida **por conjunto**, não só na conta,
 `regional_regulated_categories`/`regional_regulation_identities`; público Advantage+ que trava
@@ -163,6 +169,12 @@ Consolidado de três listas que viviam espalhadas. **Ordem: prazo real primeiro.
 
 ### ⏸️ Represado por gatilho
 
+- [ ] 🎯 **Refazer o filtro por conta em `/meta-ads/campanhas`** — gatilho combinado em
+      24/12/2026: **quando o Fernando subir campanha**. `fetchDados()` em
+      `src/app/meta-ads/campanhas/page.tsx` filtra só por `ativo`, não por `ad_account_id`, e
+      mostra campanhas de qualquer conta. Conferir antes se `META_AD_ACCOUNT_ID` aponta para a
+      conta certa. Ver `♻️ Restauração do projeto (24/12)`.
+
 - [ ] 🧹 **Limpar o Storage ao excluir anúncio** — gatilho combinado: **quando você for apagar o
       acervo e re-minerar do zero**. Hoje excluir anúncio só apaga a linha; o `.jpg` fica no
       bucket para sempre. São **dois** pontos em `src/app/mineracao/page.tsx`: `excluirAnuncio()`
@@ -195,6 +207,47 @@ As que já custaram sessão. As de módulo fechado estão no histórico.
 | **Editar `AGENTS.md`/`SKILL.md` sem rodar o sync** | Não faz **nada** — a rota lê o markdown da tabela, não do disco. Sintoma idêntico ao de `max_tokens` baixo |
 | **Os dois `getAgentConfig`** | Sistemas A (`agentes_config`) e B (`agent_configurations`) exportam função de mesmo nome, com tabelas diferentes. Importar a errada quebra em silêncio |
 | **`npm run type-check` não existe** | Para tipos: `npx tsc --noEmit`. E **não existe suíte de testes** |
+
+---
+
+# 🟢 24/12/2026
+
+## ♻️ Restauração do projeto (24/12)
+
+A pasta e o repositório foram apagados sem querer. O repo foi restaurado no GitHub e clonado de
+novo; o `.env.local` voltou de uma cópia de 23/08 do histórico do VS Code.
+
+**Conferido, só com leitura:** `npx tsc --noEmit` limpo; Mineração, Produção, Autópsia,
+Copywriting, Tracking, Video Maker e Agents Config mostram os dados do banco; Revisor e Páginas
+estão vazias, como no banco. Os 7 agentes estão iguais na pasta e no banco.
+
+**Não conferido:** `/meta-ads/dashboard` (sincroniza ao abrir, grava no banco), `/design` (roda a
+LP em iframe sem sandbox, pode disparar pixel/CAPI reais), `/configuracoes` no navegador e as
+chaves de IA e pagas.
+
+### Meta: token novo, e por que Campanhas parece errada
+
+- Token novo no `.env.local`, de usuário de sistema e sem expiração. Enxerga 4 contas: Kenny Lima
+  (`act_1411830377639404`, a do env), Conta-02, Conta-03 e `act_814261946562792`.
+- As 4 campanhas da tela são de uma **quinta conta** (`act_1276563654651319`), fora do portfólio.
+  São registros de 27/07 que ficaram com `ativo = true`. Conjuntos e criativos delas dão erro de
+  permissão: **não é token vencido**.
+- A única campanha da Kenny Lima (`C01_ABO_TESTE_MIN_APP_AIRFRYER`) está pausada, por isso não
+  aparece. Os conjuntos dela carregam normalmente pela rota do app.
+- **Decisão do Fernando:** deixar como está até subir campanha.
+
+### O que parece ter se perdido
+
+- O filtro por `ad_account_id` em Campanhas, citado em 23/08 como não commitado.
+- As mudanças sem commit de 14/12 em autópsia, produção, mineração e meta-ads, e a migration de
+  `mineracao_keywords` (a tabela continua no banco, com 21 termos).
+- As skills `mineracao-ofertas` e `landing-page-vendas`: não estão nas pastas de skills do
+  projeto nem nas globais.
+- O conteúdo de `lps/`, `analises-ia/`, `dossies/`, `relatorios/` e `prints_gerenciador/`, que
+  ficam fora do git.
+
+📌 **Achado:** o ROAS (3.82), o lucro (R$ 158.4k) e os "3 novos produtos" da Visão Geral são
+**valores fixos** em `src/app/page.tsx`, não dados reais.
 
 ---
 
