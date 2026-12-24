@@ -104,6 +104,23 @@ o lugar depende de quem lê.**
   `.claude/skills/`. Editou skill, é lá que se commita.
 - As duas skills novas **ainda não foram usadas numa copy de verdade**.
 
+### 🗄️ `supabase/migrations/` completada (24/12, a pedido do Fernando)
+
+A pasta criava só 14 das 21 tabelas do banco real, e um banco novo quebraria no quinto SQL.
+Três migrations retroativas: `20260603000100` (as seis tabelas da esteira + `meta_ads_copy`),
+`20260727120200` (`campanhas_producao.autopsia_id`) e `20260803120000` (`mineracao_keywords`,
+**reconstruída**: a original nunca foi commitada). Nada foi aplicado no banco real.
+
+- **Testadas** num Postgres vazio em memória (PGlite, com o básico do Supabase simulado): as 28
+  rodaram em ordem, e as três novas também numa segunda vez. As 279 colunas das 21 tabelas bateram
+  com o banco real em tipo e nulo; só três valores padrão aparecem diferentes na leitura pela API
+  (dois campos JSON e o prefixo `extensions.` de um id). Índices e policies do banco real **não**
+  foram comparados.
+- Num banco novo ainda nascem 11 tabelas antigas que o real não tem (`profiles`, `campaigns`...).
+- A pasta `banco_de_dados/` foi removida: o conteúdo útil está nas migrations, e um dos arquivos
+  começava com `DROP TABLE ads_minerados`.
+- As migrations guardam só a estrutura. **Backup dos dados não foi verificado.**
+
 **Esperando decisão do Fernando (não fazer sem ele pedir):**
 
 - [ ] 📊 **Refazer o filtro de campanhas ativas no `/meta-ads/dashboard`** (recomendado, pequeno). O
