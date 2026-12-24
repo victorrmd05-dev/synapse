@@ -2,11 +2,10 @@
 
 ## 🔒 O PADRÃO TRAVADO — leia antes de escrever qualquer coisa
 
-**O gabarito é o dossiê do *Alimento Sagrado*** (`low-ticket/alimento-sagrado/dossie.md`),
-confirmado pelo Fernando em 04/08/2026 como o nível de saída. Dossiê que não chega lá é
-rascunho, não entrega.
+**O gabarito são as cinco exigências abaixo**, confirmadas pelo Fernando em 04/08/2026 como o
+nível de saída. Dossiê que não as cumpre é rascunho, não entrega.
 
-Cinco coisas separam aquele dossiê de uma análise comum. **Nenhuma é opcional:**
+Cinco coisas separam um dossiê nesse nível de uma análise comum. **Nenhuma é opcional:**
 
 ### 1. Todo achado aterrissa como consequência PARA NÓS
 
@@ -77,7 +76,7 @@ conclusão.
 > provou nada, e tratar estrutura bonita como estrutura testada é o erro mais caro que esta
 > skill pode cometer. O exemplo é o dossiê *Receitas da Cuca* (04/08/2026).
 
-📄 **Exemplo de saída no nível:** `dossies/receitas-da-cuca-2026-08-04.md` (+ `.html`).
+📄 **Exemplo de saída no nível:** o dossiê *Receitas da Cuca*, salvo em `autopsias.dossie_md`.
 
 ### O que a APRESENTAÇÃO faz com o que você escreve
 
