@@ -241,10 +241,19 @@ chaves de IA e pagas.
 - O filtro por `ad_account_id` em Campanhas, citado em 23/08 como não commitado.
 - As mudanças sem commit de 14/12 em autópsia, produção, mineração e meta-ads, e a migration de
   `mineracao_keywords` (a tabela continua no banco, com 21 termos).
-- As skills `mineracao-ofertas` e `landing-page-vendas`: não estão nas pastas de skills do
-  projeto nem nas globais.
 - O conteúdo de `lps/`, `analises-ia/`, `dossies/`, `relatorios/` e `prints_gerenciador/`, que
   ficam fora do git.
+
+### Skills `mineracao-ofertas` e `landing-page-vendas`: não se perderam
+
+O Fernando as tinha tirado das skills globais de propósito, porque outros projetos as carregavam
+sem precisar. Agora ficam em `.claude/skills/` **deste projeto** e só carregam aqui. **Não
+reinstalar em `~/.claude/skills`.**
+
+- `.claude/` está no `.gitignore`: as skills **não vão para o GitHub** nem voltam num clone. Os
+  originais, sem as correções abaixo, estão em `Projetos_IDE/skills/`.
+- Corrigido na cópia do projeto: a menção ao fallback do Zen (removido em 15/11) e a falta do
+  `scripts/lp-para-dashboard.mjs`.
 
 📌 **Achado:** o ROAS (3.82), o lucro (R$ 158.4k) e os "3 novos produtos" da Visão Geral são
 **valores fixos** em `src/app/page.tsx`, não dados reais.
